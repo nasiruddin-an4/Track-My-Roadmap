@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { AiChat } from "@/components/ai/AiChat";
-import { ROADMAPS } from "@/content/roadmaps";
-import { topicCount } from "@/lib/roadmap";
+import { guideRoadmaps } from "@/lib/guideRoadmaps";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta(
@@ -10,19 +9,7 @@ export const metadata: Metadata = pageMeta(
   "/ai",
 );
 
-/** The AI Tutor, full page. Linked from the navbar and the home page. */
+/** The AI Tutor, full page. Linked from the navbar and the floating "Ask AI Tutor" button. */
 export default function AiPage() {
-  return (
-    <AiChat roadmaps={ROADMAPS.map((rm) => ({
-      slug: rm.def.slug,
-      title: rm.def.title,
-      tagline: rm.def.tagline,
-      category: rm.def.category,
-      level: rm.def.level,
-      phaseTitles: rm.numbered.map((ph) => ph.title),
-      localKey: rm.def.localKey,
-      phases: rm.numbered.length,
-      topics: topicCount(rm),
-    }))} />
-  );
+  return <AiChat roadmaps={guideRoadmaps()} />;
 }

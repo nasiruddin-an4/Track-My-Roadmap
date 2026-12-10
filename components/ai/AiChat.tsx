@@ -5,6 +5,7 @@
  * which show here as cards with "Start" and "View" buttons. The conversation is kept for this browser tab. Signed-in learners' progress is read on the server; this
  * browser's progress is sent along for the case where there's no account to read.
  */
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CHAT_KEY, Sparkle } from "@/components/ai/shared";
@@ -17,14 +18,16 @@ import { useLocalItem } from "@/lib/useLocal";
 export type GuideRoadmap = {
   slug: string; title: string; tagline: string; category: string; level: string;
   localKey: string; phases: number; topics: number; phaseTitles: string[];
+  /** the cover: accent as "r g b", its picture (public/covers/) if there is one, else the technology's logo path */
+  tint?: string; image?: string; logo?: string;
 };
 type Turn = { role: "user" | "assistant"; content: string };
 type ChatError = { text: string };
 /** Today's messages: guests get a few free ones, then must sign in to keep chatting. */
-type Quota = { signedIn: boolean; remaining: number; limit: number; memberLimit?: number };
+export type Quota = { signedIn: boolean; remaining: number; limit: number; memberLimit?: number };
 
 /** Quick starts under the box on an empty chat: label, and the question it sends. */
-const SUGGESTIONS: [string, string][] = [
+export const SUGGESTIONS: [string, string][] = [
   ["System design engineer", "I want to become a system design engineer"],
   ["Digital marketer", "I want to become a digital marketer"],
   ["AI engineer", "I want to become an AI engineer"],
@@ -41,7 +44,11 @@ function saveChat(turns: Turn[]) {
   try { sessionStorage.setItem(CHAT_KEY, JSON.stringify(turns.slice(-30))); } catch {}
 }
 
-export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
+/**
+ * The tutor conversation, kept in sessionStorage (CHAT_KEY) so leaving /ai and coming back doesn't lose it.
+ * `input` is focused again after each answer.
+ */
+export function useTutorChat(roadmaps: GuideRoadmap[], input: React.RefObject<HTMLTextAreaElement | null>) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,8 +59,6 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
   const locked = !!quota && !quota.signedIn && quota.remaining <= 0; // a guest who has used the free messages
   const abort = useRef<AbortController | null>(null);
   const turnsRef = useRef<Turn[]>([]);
-  const started = useRef(false);
-  const input = useRef<HTMLTextAreaElement>(null);
 
   const show = (t: Turn[]) => { turnsRef.current = t; setTurns(t); };
 
@@ -126,14 +131,6 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
     }
   }
 
-  // on open: bring back this tab's conversation
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const saved = loadChat();
-    if (saved.length) queueMicrotask(() => show(saved));
-  }, []);
-
   useEffect(() => () => abort.current?.abort(), []);
 
   // how many messages are left today (again after signing in or out)
@@ -146,11 +143,6 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
     return () => { live = false; };
   }, [uid]);
 
-  // keep the newest message in view while it streams
-  useEffect(() => {
-    if (turns.length) window.scrollTo({ top: document.documentElement.scrollHeight });
-  }, [turns, error]);
-
   function newChat() {
     abort.current?.abort();
     abort.current = null;
@@ -161,35 +153,61 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
     input.current?.focus();
   }
 
+  /** Bring back this tab's conversation. */
+  function restore() {
+    const saved = loadChat();
+    if (saved.length) show(saved);
+  }
+
+  return { turns, draft, setDraft, busy, error, quota, locked, ask, newChat, restore };
+}
+
+export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  const started = useRef(false);
+  const { turns, draft, setDraft, busy, error, quota, locked, ask, newChat, restore } = useTutorChat(roadmaps, input);
+
+  // the latest ask()/restore(), for the on-open effect below (which runs once)
+  const askRef = useRef(ask);
+  const restoreRef = useRef(restore);
+  useEffect(() => { askRef.current = ask; restoreRef.current = restore; });
+
+  // on open: ask the question passed in the link (/ai?q=..., e.g. from the roadmaps search), or bring back this tab's conversation
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const q = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (q) {
+      window.history.replaceState(null, "", window.location.pathname); // so a reload doesn't ask it again
+      saveChat([]);
+      queueMicrotask(() => { void askRef.current(q); });
+      return;
+    }
+    queueMicrotask(() => restoreRef.current());
+  }, []);
+
+  // keep the newest message in view while it streams
+  useEffect(() => {
+    if (turns.length) window.scrollTo({ top: document.documentElement.scrollHeight });
+  }, [turns, error]);
+
   const byslug = new Map(roadmaps.map((r) => [r.slug, r]));
 
-  const composer = (big: boolean) => (
+  // the message box: one plain input row, the send key inside it
+  const composer = (placeholder: string) => (
     <form onSubmit={(e) => { e.preventDefault(); ask(draft); }}
-      className={"grid gap-3 rounded-[20px] border border-line bg-surface shadow-[var(--shadow)] transition focus-within:border-route " + (big ? "p-4 sm:p-5" : "p-2.5 sm:p-3")}>
-      <textarea ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1200} autoFocus
-        rows={big ? 3 : 1} aria-label="Message the AI Tutor"
-        placeholder={big ? "I want to move into backend. I know Python basics but nothing about databases." : "Ask a follow-up…"}
+      className="flex items-end gap-2 rounded-[16px] border border-line bg-surface py-1.5 pr-1.5 pl-4 transition focus-within:border-route">
+      <textarea ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1200} autoFocus rows={1}
+        aria-label="Message the AI Tutor" placeholder={placeholder}
         onKeyDown={(e) => {
           // Enter sends, Shift+Enter adds a line
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(draft); }
         }}
-        className={"field-sizing-content max-h-48 w-full resize-none bg-transparent px-1.5 text-ink placeholder:text-muted/80 focus:outline-none " + (big ? "min-h-[84px] text-[1.05rem] leading-relaxed" : "min-h-6 py-2 text-base")} />
-      <div className="flex items-center gap-3">
-        <span className="inline-flex items-center gap-2 rounded-[10px] border border-line bg-bg/60 px-3 py-1.5 text-[.82rem] font-semibold text-muted">
-          <span className="text-highlight"><Sparkle size={14} /></span>
-          {big ? `Picks from ${roadmaps.length} free roadmaps` : "AI Tutor"}
-        </span>
-        {quota && (quota.signedIn
-          ? <span className="text-[.78rem] text-muted max-sm:hidden">{quota.remaining} message{quota.remaining === 1 ? "" : "s"} left today</span>
-          : <span className="text-[.78rem] text-muted">
-              <b className="font-semibold text-ink">{quota.remaining}</b> free message{quota.remaining === 1 ? "" : "s"} left
-              <span className="max-sm:hidden"> · <Link href="/login?next=/ai" className="font-semibold text-route hover:underline">Sign in</Link> for more</span>
-            </span>)}
-        <button type="submit" disabled={busy || !draft.trim()} aria-label="Send"
-          className="ml-auto grid size-11 flex-none place-items-center rounded-full bg-route text-route-ink transition hover:brightness-110 disabled:bg-sunk disabled:text-muted">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
-        </button>
-      </div>
+        className="field-sizing-content max-h-40 min-h-6 w-0 min-w-0 flex-1 resize-none bg-transparent py-2 text-base text-ink placeholder:truncate placeholder:text-muted/80 focus:outline-none" />
+      <button type="submit" disabled={busy || !draft.trim()} aria-label="Send"
+        className="grid size-9 flex-none place-items-center rounded-[10px] text-route transition hover:bg-route-soft disabled:text-muted disabled:hover:bg-transparent">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4" /></svg>
+      </button>
     </form>
   );
 
@@ -206,7 +224,7 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
                 The more you share about your goal and what you already know, the better the roadmap it picks for you.
               </p>
             </div>
-            {locked ? <GuestGate quota={quota} /> : composer(true)}
+            {locked ? <GuestGate quota={quota} /> : composer("e.g. I want to move into backend")}
             <div className={"flex flex-wrap justify-center gap-x-6 gap-y-3 " + (locked ? "hidden" : "")}>
               {SUGGESTIONS.map(([label, q]) => (
                 <button key={label} type="button" onClick={() => ask(q)}
@@ -231,7 +249,7 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
             ) : (
               <div key={i} className="grid grid-cols-[34px_minmax(0,1fr)] gap-3">
                 <span className="mt-0.5 grid size-[34px] place-items-center rounded-full bg-[#FF5A00]/15 text-highlight ring-1 ring-[#FF5A00]/25" aria-hidden="true"><Sparkle size={17} /></span>
-                <div className="grid min-w-0 gap-3.5 text-[1rem] leading-relaxed">
+                <div className="@container grid min-w-0 gap-3.5 text-[1rem] leading-relaxed">
                   <span className="sr-only">AI Tutor:</span>
                   {t.content ? <Reply text={t.content} streaming={busy && i === turns.length - 1} byslug={byslug} />
                     : <span className="inline-flex h-8 items-center gap-2 text-muted"><Dots /> Thinking…</span>}
@@ -251,7 +269,7 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
 
       {turns.length > 0 && (
         <div className="sticky bottom-0 grid gap-1.5 bg-gradient-to-t from-bg from-70% to-transparent pt-6 pb-[max(16px,env(safe-area-inset-bottom))]">
-          {locked ? <GuestGate quota={quota} /> : composer(false)}
+          {locked ? <GuestGate quota={quota} /> : composer("Reply")}
           <p className="m-0 text-center text-[.75rem] text-muted">AI suggestions can be wrong; check the roadmap before you commit.</p>
         </div>
       )}
@@ -260,7 +278,7 @@ export function AiChat({ roadmaps }: { roadmaps: GuideRoadmap[] }) {
 }
 
 /** In place of the message box once a guest has used the free messages: sign in to keep chatting. */
-function GuestGate({ quota }: { quota: Quota | null }) {
+export function GuestGate({ quota, next = "/ai" }: { quota: Quota | null; next?: string }) {
   const { configured } = useAuth();
   return (
     <div className="relative grid justify-items-center gap-3 overflow-hidden rounded-[20px] border border-route/40 bg-surface p-5 text-center shadow-[var(--shadow)] sm:p-6">
@@ -274,13 +292,13 @@ function GuestGate({ quota }: { quota: Quota | null }) {
           ? <>Sign in with Google to keep chatting with the AI Tutor. It’s free, your chat stays right here, and the tutor can use your saved progress to suggest what to learn next.</>
           : <>You’ve reached today’s limit. Please come back tomorrow.</>}
       </p>
-      <span className="relative"><SignInButton primary label="Continue with Google" next="/ai" /></span>
+      <span className="relative"><SignInButton primary label="Continue with Google" next={next} /></span>
       {configured && quota?.memberLimit ? <span className="relative text-[.78rem] text-muted">{quota.memberLimit} messages a day when you’re signed in</span> : null}
     </div>
   );
 }
 
-const Dots = () => (
+export const Dots = () => (
   <span className="inline-flex gap-1" aria-hidden="true">
     {[0, 1, 2].map((i) => <i key={i} className="size-1.5 animate-pulse rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />)}
   </span>
@@ -303,7 +321,7 @@ type Block =
 
 const MARKER = /\[\[(roadmap|start|replies|page):([^\]\n]*)\]\]/g;
 
-function parseReply(text: string, streaming: boolean): { blocks: Block[]; replies: string[] } {
+export function parseReply(text: string, streaming: boolean): { blocks: Block[]; replies: string[] } {
   // while streaming, hide a marker that has only half arrived
   const src = streaming ? text.replace(/\[\[[^\]\n]*\]?$/, "") : text;
   const blocks: Block[] = [];
@@ -353,7 +371,7 @@ function parseReply(text: string, streaming: boolean): { blocks: Block[]; replie
   return { blocks, replies };
 }
 
-function Reply({ text, streaming, byslug }: { text: string; streaming: boolean; byslug: Map<string, GuideRoadmap> }) {
+export function Reply({ text, streaming, byslug }: { text: string; streaming: boolean; byslug: Map<string, GuideRoadmap> }) {
   const { blocks } = parseReply(text, streaming);
   let rank = 0;
   return (
@@ -384,7 +402,7 @@ function Reply({ text, streaming, byslug }: { text: string; streaming: boolean; 
   );
 }
 
-function QuickReplies({ text, onPick }: { text: string; onPick: (q: string) => void }) {
+export function QuickReplies({ text, onPick }: { text: string; onPick: (q: string) => void }) {
   const { replies } = parseReply(text, false);
   if (!replies.length) return null;
   return (
@@ -456,32 +474,38 @@ function RoadmapCard({ rm, reason, rank }: { rm: GuideRoadmap; reason: string; r
   const best = rank === 0;
   const skill = rm.category.toLowerCase() === "skill";
   return (
-    <article className={"relative grid gap-3.5 overflow-hidden rounded-[18px] border bg-surface/80 p-4 sm:p-5 " +
-      (best ? "border-route/50 shadow-[0_12px_40px_-18px_rgba(124,149,255,.55)]" : "border-line")}>
-      {best && <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-10 size-44 rounded-full bg-[radial-gradient(closest-side,rgba(124,149,255,.22),transparent)]" />}
-      <div className="relative flex flex-wrap items-center gap-2.5">
-        <span className={"grid size-8 place-items-center rounded-[10px] " + (skill ? "bg-[#FF5A00]/15 text-highlight" : "bg-route-soft text-route")}>
-          {skill ? <SkillIcon /> : <PathIcon />}
-        </span>
-        <span className={"font-mono text-[.72rem] font-medium tracking-[.1em] uppercase " + (skill ? "text-highlight" : "text-route")}>
-          {skill ? "Skill roadmap" : rm.category}
-        </span>
-        <span className="text-[.78rem] text-muted max-sm:hidden">· {rm.level}</span>
-        <span className={"ml-auto rounded-full px-2.5 py-1 text-[.72rem] font-semibold " +
-          (best ? "bg-[#FF5A00]/15 text-highlight ring-1 ring-[#FF5A00]/30" : "bg-sunk text-muted")}>
+    <article style={{ "--tint": rm.tint ?? "124 149 255" } as React.CSSProperties}
+      className={"group relative grid overflow-hidden rounded-[18px] border bg-surface/80 transition @md:grid-cols-[minmax(0,200px)_minmax(0,1fr)] " +
+        (best ? "border-route/50" : "border-line hover:border-muted/50")}>
+      {/* cover */}
+      <Link href={`/roadmaps/${rm.slug}`} tabIndex={-1} aria-hidden="true"
+        className="relative block aspect-[16/7] overflow-hidden bg-[radial-gradient(120%_120%_at_30%_20%,rgb(var(--tint)/.35),rgb(var(--tint)/.06)_60%,transparent)] @md:aspect-auto @md:min-h-full">
+        {rm.image
+          ? <Image src={rm.image} alt="" fill sizes="(min-width: 768px) 200px, 100vw" className="object-cover transition duration-700 group-hover:scale-[1.05] motion-reduce:transition-none" />
+          : <span className="absolute inset-0 grid place-items-center text-[rgb(var(--tint))]">
+              {rm.logo
+                ? <svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={rm.logo} /></svg>
+                : <span className="grid size-14 place-items-center rounded-2xl bg-[rgb(var(--tint)/.15)] ring-1 ring-[rgb(var(--tint)/.3)] [&_svg]:size-7">{skill ? <SkillIcon /> : <PathIcon />}</span>}
+            </span>}
+        <span className={"absolute top-2.5 left-2.5 rounded-full px-2.5 py-1 text-[.7rem] font-semibold backdrop-blur-md " +
+          (best ? "bg-[#FF5A00] text-white" : "bg-black/45 text-white/90 ring-1 ring-white/15")}>
           {best ? "★ Best match" : "Also fits"}
         </span>
-      </div>
-      <div className="relative grid gap-1.5">
-        <h3 className="m-0 font-display text-[1.2rem] leading-tight font-bold">{rm.title}</h3>
-        <p className="m-0 text-[.95rem] leading-snug text-ink/85">{reason ? inline(reason) : rm.tagline}</p>
-      </div>
-      <div className="relative flex flex-wrap items-center gap-2">
-        <span className="rounded-[8px] bg-sunk px-2 py-1 font-mono text-[.75rem] text-muted"><b className="font-medium text-ink">{rm.phases}</b> phases</span>
-        <span className="rounded-[8px] bg-sunk px-2 py-1 font-mono text-[.75rem] text-muted"><b className="font-medium text-ink">{rm.topics}</b> topics</span>
-        <span className="ml-auto flex flex-wrap gap-2 max-sm:ml-0 max-sm:w-full">
+      </Link>
+      {/* details */}
+      <div className="relative grid content-center gap-2 p-4">
+        <span className="relative flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[.68rem] font-medium tracking-[.1em] uppercase">
+          <span className={skill ? "text-highlight" : "text-route"}>{skill ? "Skill" : rm.category}</span>
+          <span className="text-muted/70">·</span>
+          <span className="text-muted">{rm.phases} phases · {rm.topics} topics</span>
+        </span>
+        <h3 className="relative m-0 font-display text-[1.15rem] leading-tight font-bold">
+          <Link href={`/roadmaps/${rm.slug}`} className="hover:text-route">{rm.title}</Link>
+        </h3>
+        <p className="relative m-0 text-[.92rem] leading-snug text-ink/80">{reason ? inline(reason) : rm.tagline}</p>
+        <span className="relative mt-1 flex flex-wrap gap-2">
           <StartLink rm={rm} href={`/roadmaps/${rm.slug}/track`} label="Start this roadmap" primary={best} />
-          <Link href={`/roadmaps/${rm.slug}`} className="inline-flex min-h-10 items-center rounded-[11px] border border-line px-4 text-[.9rem] font-semibold transition hover:border-muted">
+          <Link href={`/roadmaps/${rm.slug}`} className="inline-flex min-h-9 items-center rounded-[10px] border border-line px-3.5 text-[.86rem] font-semibold transition hover:border-muted">
             View
           </Link>
         </span>
@@ -493,7 +517,7 @@ function RoadmapCard({ rm, reason, rank }: { rm: GuideRoadmap; reason: string; r
 /** "Start here": the phase the tutor suggests beginning with, linked straight to it in the tracker. */
 function StartHere({ rm, phase, note }: { rm: GuideRoadmap; phase: number; note: string }) {
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-3 rounded-[18px] border border-[#FF5A00]/30 bg-[linear-gradient(135deg,rgba(255,90,0,.10),rgba(255,90,0,.03))] p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-3 rounded-[18px] border border-[#FF5A00]/30 bg-[linear-gradient(135deg,rgba(255,90,0,.10),rgba(255,90,0,.03))] p-4 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
       <span className="grid size-10 place-items-center rounded-full bg-[#FF5A00]/15 text-highlight" aria-hidden="true">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
       </span>
@@ -502,7 +526,7 @@ function StartHere({ rm, phase, note }: { rm: GuideRoadmap; phase: number; note:
         <span className="font-semibold leading-snug">Phase {phase} · {rm.phaseTitles[phase - 1]}</span>
         <span className="text-[.85rem] leading-snug text-muted">{note ? inline(note) : `in ${rm.title}`}</span>
       </div>
-      <span className="col-span-2 sm:col-span-1">
+      <span className="col-span-2 @md:col-span-1">
         <StartLink rm={rm} href={`/roadmaps/${rm.slug}/track#phase-${phase}`} label={`Open phase ${phase}`} primary />
       </span>
     </div>
@@ -520,7 +544,7 @@ function StartLink({ rm, href, label, primary }: { rm: GuideRoadmap; href: strin
   }
   return (
     <Link href={href}
-      className={"group inline-flex min-h-10 items-center gap-2 rounded-[11px] px-4 text-[.9rem] font-semibold transition " +
+      className={"group inline-flex min-h-9 items-center gap-2 rounded-[10px] px-3.5 text-[.86rem] font-semibold transition " +
         (primary ? "bg-route text-route-ink hover:brightness-110" : "border border-line hover:border-muted")}>
       {started && label === "Start this roadmap" ? "Continue" : label}
       <span className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5"><Arrow /></span>
