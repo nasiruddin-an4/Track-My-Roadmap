@@ -4,18 +4,11 @@ import Link from "next/link";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Arrow, Close, Search } from "@/components/icons";
 import { keyHash } from "@/lib/roadmap";
-import { FEATURED_TINTS, FeaturedRoadmapCard, TypeGlyph } from "@/components/roadmap/FeaturedRoadmapCard";
+import { TypeGlyph } from "@/components/roadmap/FeaturedRoadmapCard";
+import { RoadmapCoverCard, type CoverCardRoadmap } from "@/components/roadmap/RoadmapCoverCard";
 
-export type BrowseRoadmap = {
-  slug: string;
-  title: string;
-  tagline: string;
-  category: string;
-  level: string;
+export type BrowseRoadmap = CoverCardRoadmap & {
   years?: string;
-  phases: number;
-  topics: number;
-  featured: boolean;
   /** Phase titles, so a search for "React" or "Docker" finds the roadmaps that teach it. */
   keywords: string;
   localKey: string;
@@ -39,7 +32,7 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "long", label: "Most in-depth" },
 ];
 
-export function RoadmapBrowser({ roadmaps, comingSoon }: { roadmaps: BrowseRoadmap[]; comingSoon: ComingSoon[] }) {
+export function RoadmapBrowser({ roadmaps, comingSoon, heading }: { roadmaps: BrowseRoadmap[]; comingSoon: ComingSoon[]; /** The page title, shown on the same line as search and filters. */ heading?: React.ReactNode }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("featured");
@@ -95,9 +88,14 @@ export function RoadmapBrowser({ roadmaps, comingSoon }: { roadmaps: BrowseRoadm
   return (
     <div className="grid gap-10 pb-16">
       {/* toolbar */}
-      <div className="sticky top-[calc(var(--top)+env(safe-area-inset-top))] z-10 -mx-4 border-b border-line/60 bg-bg/85 px-4 py-3 backdrop-blur-lg sm:mx-0 sm:rounded-2xl sm:border sm:px-3">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-          <label className="flex h-11 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 text-muted transition-colors focus-within:border-route">
+      <div className="-mx-4 border-b border-line/60 bg-bg/90 px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border sm:px-2.5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+          {heading && (
+            <h1 className="m-0 font-display text-[clamp(1.5rem,2.4vw,1.85rem)] leading-tight font-bold tracking-[-.03em] whitespace-nowrap md:col-span-2 lg:col-span-1 lg:pr-2 lg:pl-1.5">
+              {heading}
+            </h1>
+          )}
+          <label className="flex h-10 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 text-muted transition-colors focus-within:border-route">
             <Search />
             <span className="vh">Search roadmaps</span>
             <input
@@ -155,20 +153,20 @@ export function RoadmapBrowser({ roadmaps, comingSoon }: { roadmaps: BrowseRoadm
           )}
 
           <Section title="Not sure where to start?" note="Our most complete roadmaps — a good first pick" icon={<StarGlyph />} tone="highlight">
-            <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 [&>li]:min-w-0 sm:[&>li:nth-child(3)]:col-span-2 lg:[&>li:nth-child(3)]:col-span-1">
-              {roadmaps.filter((r) => r.featured).map((r, i) => (
-                <li key={r.slug}><FeaturedRoadmapCard rm={r} pct={progress[r.slug]} tint={FEATURED_TINTS[i % FEATURED_TINTS.length]} size="lg" /></li>
+            <ul className="m-0 grid list-none gap-7 p-0 sm:grid-cols-2 lg:grid-cols-3 [&>li]:min-w-0">
+              {roadmaps.filter((r) => r.featured).map((r) => (
+                <li key={r.slug}><RoadmapCoverCard rm={r} pct={progress[r.slug]} /></li>
               ))}
             </ul>
           </Section>
 
           <Section id="career-paths" title="Career paths" count={counts["Career path"]} note="Whole roles, from first steps to job-ready" icon={<TypeGlyph skill={false} size={17} />} tone="route">
-            <CardGrid items={roadmaps.filter((r) => r.category === "Career path")} progress={progress}
+            <GroupedGrid groups={CAREER_GROUPS} items={roadmaps.filter((r) => r.category === "Career path")} progress={progress}
               extra={comingSoon.filter((c) => c.category === "Career path")} />
           </Section>
 
           <Section id="skills" title="Skills" count={counts.Skill} note="Focused roadmaps for a single language, tool or topic" icon={<TypeGlyph skill size={17} />} tone="warm">
-            <CardGrid items={roadmaps.filter((r) => r.category === "Skill")} progress={progress}
+            <GroupedGrid groups={SKILL_GROUPS} items={roadmaps.filter((r) => r.category === "Skill")} progress={progress}
               extra={comingSoon.filter((c) => c.category === "Skill")} />
           </Section>
         </>
@@ -179,7 +177,7 @@ export function RoadmapBrowser({ roadmaps, comingSoon }: { roadmaps: BrowseRoadm
           icon={<Search size={16} />}
           tone="route"
           action={<button type="button" onClick={reset} className="text-[.9rem] font-semibold text-route hover:underline">Clear filters</button>}>
-          <CardGrid items={results} progress={progress} showType={filter === "all"} />
+          <CardGrid items={results} progress={progress} />
         </Section>
       ) : (
         <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed border-line px-6 py-14 text-center">
@@ -258,12 +256,51 @@ function Section({ id, title, note, count, icon, tone = "route", action, childre
   );
 }
 
-function CardGrid({ items, progress, extra = [], showType = false }: { items: BrowseRoadmap[]; progress: Record<string, number | null>; extra?: ComingSoon[]; showType?: boolean }) {
+/** Themed groups inside "Career paths" and "Skills", so the long lists read section by section. */
+type Group = { title: string; slugs: string[] };
+// Nine cards per group (three full rows on desktop). The "Coming soon" tile counts in the first group.
+const CAREER_GROUPS: Group[] = [
+  { title: "Software, web & design", slugs: ["software-engineer", "frontend", "backend", "full-stack", "android", "software-architect", "game-developer", "server-side-game-developer", "ux-design"] },
+  { title: "AI & data", slugs: ["ai-engineer", "ai-data-scientist", "ai-product-builder", "machine-learning", "inference-engineering", "forward-deployed-engineer", "data-analyst", "data-engineer", "bi-analyst"] },
+  { title: "DevOps, security & leadership", slugs: ["devops-beginner", "devops", "devsecops", "cyber-security", "network-engineer", "blockchain", "product-manager", "engineering-manager", "devrel"] },
+];
+const SKILL_GROUPS: Group[] = [
+  { title: "Programming languages", slugs: ["python", "javascript", "typescript", "java", "c", "cpp", "golang", "rust", "kotlin"] },
+  { title: "Web, mobile & data", slugs: ["nextjs", "nodejs", "angular", "django", "flutter", "php", "mongodb", "power-bi", "seo"] },
+  { title: "Cloud, systems & CS fundamentals", slugs: ["aws", "cloud-computing", "docker", "kubernetes", "redis", "ai-agents", "system-design", "datastructures-and-algorithms", "leetcode"] },
+];
+
+function GroupedGrid({ groups, items, progress, extra = [] }: { groups: Group[]; items: BrowseRoadmap[]; progress: Record<string, number | null>; extra?: ComingSoon[] }) {
+  const bySlug = new Map(items.map((r) => [r.slug, r]));
+  const placed = new Set(groups.flatMap((g) => g.slugs));
+  // Anything new that isn't in a group yet still shows, in its own "More" group at the end.
+  const rest = items.filter((r) => !placed.has(r.slug));
+  const sections = [
+    ...groups.map((g) => ({ title: g.title, items: g.slugs.map((s) => bySlug.get(s)).filter((r): r is BrowseRoadmap => !!r) })),
+    { title: "More", items: rest },
+  ].filter((g) => g.items.length);
   return (
-    <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {items.map((r) => <li key={r.slug}><RoadmapTile rm={r} pct={progress[r.slug]} showType={showType} /></li>)}
+    <div className="grid gap-12">
+      {sections.map((g, i) => (
+        <div key={g.title} className="grid gap-4">
+          <h3 className="m-0 flex items-center gap-3 font-display text-[1.08rem] font-bold tracking-[-.01em] text-ink/90">
+            {g.title}
+            <span className="font-mono text-[.75rem] font-medium tracking-normal text-muted">{g.items.length}{i === 0 && extra.length ? ` + ${extra.length} soon` : ""}</span>
+            <span aria-hidden="true" className="h-px flex-1 bg-line/70" />
+          </h3>
+          <CardGrid items={g.items} progress={progress} extra={i === 0 ? extra : []} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CardGrid({ items, progress, extra = [] }: { items: BrowseRoadmap[]; progress: Record<string, number | null>; extra?: ComingSoon[] }) {
+  return (
+    <ul className="m-0 grid list-none gap-7 p-0 sm:grid-cols-2 lg:grid-cols-3 [&>li]:min-w-0">
+      {items.map((r) => <li key={r.slug}><RoadmapCoverCard rm={r} pct={progress[r.slug]} /></li>)}
       {extra.map((c) => (
-        <li key={c.title} className="grid h-full min-h-[176px] content-start gap-2 rounded-2xl border border-dashed border-line bg-[repeating-linear-gradient(135deg,transparent_0_10px,rgba(148,163,184,.035)_10px_20px)] p-4">
+        <li key={c.title} className="grid h-full min-h-[176px] content-center justify-items-center gap-2 rounded-md text-center border border-dashed border-line bg-[repeating-linear-gradient(135deg,transparent_0_10px,rgba(148,163,184,.035)_10px_20px)] p-4">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-warm/10 px-2 py-0.5 text-[.68rem] font-semibold tracking-[.04em] text-warm uppercase">
             <span className="size-1.5 animate-pulse rounded-full bg-warm" />Coming soon
           </span>
@@ -276,65 +313,6 @@ function CardGrid({ items, progress, extra = [], showType = false }: { items: Br
 }
 
 const cardBase = "group relative grid h-full rounded-2xl border bg-surface transition duration-200 hover:-translate-y-0.5 hover:border-route hover:shadow-[0_12px_30px_rgba(0,0,0,.25)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-route";
-
-/** How long a roadmap is, from its topic count. */
-function lengthOf(topics: number): { label: string; n: 1 | 2 | 3 } {
-  return topics <= 50 ? { label: "Quick", n: 1 } : topics <= 110 ? { label: "Standard", n: 2 } : { label: "In-depth", n: 3 };
-}
-
-/** The everyday card: compact so the whole catalogue can be scanned quickly. */
-function RoadmapTile({ rm, pct, showType }: { rm: BrowseRoadmap; pct: number | null | undefined; showType: boolean }) {
-  const skill = rm.category === "Skill";
-  const len = lengthOf(rm.topics);
-  return (
-    <Link href={`/roadmaps/${rm.slug}`}
-      className={"group relative isolate grid h-full min-h-[176px] content-start gap-3 overflow-hidden rounded-2xl border border-line bg-surface p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(0,0,0,.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-route " +
-        (skill ? "hover:border-warm/60" : "hover:border-route/70")}>
-      {/* soft glow that fades in on hover */}
-      <span aria-hidden="true" className={"pointer-events-none absolute -top-14 -right-12 -z-10 size-40 rounded-full opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100 " + (skill ? "bg-warm/15" : "bg-route/20")} />
-      <div className="flex items-start justify-between gap-3">
-        <TypeIcon skill={skill} />
-        <div className="flex items-center gap-1.5">
-          {/beginner$/i.test(rm.level) && (
-            <span className="rounded-full bg-done-soft px-2 py-0.5 text-[.68rem] font-semibold tracking-wide text-done">Beginner</span>
-          )}
-          {rm.featured && (
-            <span title="Featured" className="grid size-6 place-items-center rounded-full bg-highlight/10 text-[#FF8A4C]"><StarGlyph size={11} /></span>
-          )}
-          {pct != null ? (
-            <span className="rounded-full bg-done-soft px-2 py-0.5 font-mono text-[.72rem] font-medium text-done">{pct === 100 ? "Done" : `${pct}%`}</span>
-          ) : showType ? (
-            <span className={"text-[.7rem] font-semibold tracking-[.04em] uppercase " + (skill ? "text-warm" : "text-route")}>{skill ? "Skill" : "Career path"}</span>
-          ) : null}
-        </div>
-      </div>
-      <div className="grid gap-1">
-        <h3 className="m-0 font-display text-[1.08rem] leading-tight font-bold tracking-[-.01em]">{rm.title}</h3>
-        <p className="m-0 line-clamp-2 text-[.85rem] leading-relaxed text-muted">{rm.tagline}</p>
-      </div>
-      <div className="mt-auto grid gap-2.5 pt-1">
-        {pct != null && <Bar pct={pct} />}
-        <div className="flex items-center justify-between gap-2 border-t border-line/60 pt-2.5">
-          <Meta rm={rm} />
-          <span className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 text-[.72rem] font-medium text-muted" title={`${len.label} — ${rm.topics} topics`}>
-              <span className="flex items-end gap-[2px]" aria-hidden="true">
-                {[1, 2, 3].map((i) => (
-                  <i key={i} className={"block w-[3px] rounded-full " + (i === 1 ? "h-1.5 " : i === 2 ? "h-2.5 " : "h-3.5 ") +
-                    (i <= len.n ? (skill ? "bg-warm" : "bg-route") : "bg-line")} />
-                ))}
-              </span>
-              {len.label}
-            </span>
-            <span className={"grid size-7 place-items-center rounded-full text-muted transition group-hover:text-bg " + (skill ? "group-hover:bg-warm" : "group-hover:bg-route")}>
-              <Arrow size={14} />
-            </span>
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
-}
 
 function ResumeCard({ rm, pct }: { rm: BrowseRoadmap; pct: number }) {
   return (
@@ -355,22 +333,6 @@ function ResumeCard({ rm, pct }: { rm: BrowseRoadmap; pct: number }) {
 
 /* ---------- small bits ---------- */
 
-function Meta({ rm }: { rm: BrowseRoadmap }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[.72rem] whitespace-nowrap text-muted">
-      <span><b className="font-medium text-ink/85">{rm.phases}</b> phases</span><span aria-hidden="true">·</span><span><b className="font-medium text-ink/85">{rm.topics}</b> topics</span>
-    </div>
-  );
-}
-
-function Bar({ pct }: { pct: number }) {
-  return (
-    <span className="block h-1.5 overflow-hidden rounded-full bg-sunk" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Your progress">
-      <i className="block h-full rounded-full bg-done" style={{ width: Math.max(pct, 3) + "%" }} />
-    </span>
-  );
-}
-
 function Ring({ pct }: { pct: number }) {
   const r = 17, c = 2 * Math.PI * r;
   return (
@@ -381,14 +343,6 @@ function Ring({ pct }: { pct: number }) {
           strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(pct, 2) / 100)} />
       </svg>
       <span className="absolute font-mono text-[.68rem] font-medium">{pct}%</span>
-    </span>
-  );
-}
-
-function TypeIcon({ skill }: { skill: boolean }) {
-  return (
-    <span className={"grid size-9 place-items-center rounded-xl ring-1 transition-colors " + (skill ? "bg-warm/10 text-warm ring-warm/15 group-hover:bg-warm/20" : "bg-route-soft text-route ring-route/15 group-hover:bg-route/25")}>
-      <TypeGlyph skill={skill} size={18} />
     </span>
   );
 }

@@ -7,6 +7,7 @@ export const ROADMAP_SLUGS: readonly string[] = [
   "android",
   "angular",
   "aws",
+  "backend",
   "bi-analyst",
   "blockchain",
   "c",

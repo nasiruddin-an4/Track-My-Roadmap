@@ -69,7 +69,7 @@ export function RoadmapFinder({ roadmaps }: { roadmaps: RoadmapPreview[] }) {
       </div>
 
       {shown.length ? (
-        <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="m-0 grid list-none gap-7 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((roadmap) => (
             <li key={roadmap.slug}><RoadmapCoverCard rm={roadmap} /></li>
           ))}

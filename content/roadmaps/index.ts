@@ -21,6 +21,4 @@ export function getRoadmap(slug: string): Roadmap | undefined {
 }
 
 /** Planned roadmaps shown on the home page as "Coming soon". */
-export const COMING_SOON: { title: string; tagline: string; category: string }[] = [
-  { title: "Backend Developer", tagline: "APIs, databases, auth, caching, testing and deployment.", category: "Career path" },
-];
+export const COMING_SOON: { title: string; tagline: string; category: string }[] = [];

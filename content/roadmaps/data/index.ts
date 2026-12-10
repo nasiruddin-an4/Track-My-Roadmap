@@ -7,6 +7,7 @@ import r_ai_product_builder from "./ai-product-builder.json";
 import r_android from "./android.json";
 import r_angular from "./angular.json";
 import r_aws from "./aws.json";
+import r_backend from "./backend.json";
 import r_bi_analyst from "./bi-analyst.json";
 import r_blockchain from "./blockchain.json";
 import r_c from "./c.json";
@@ -62,6 +63,7 @@ export const ROADMAP_DEFS = [
   normalizeRoadmapDef(r_android),
   normalizeRoadmapDef(r_angular),
   normalizeRoadmapDef(r_aws),
+  normalizeRoadmapDef(r_backend),
   normalizeRoadmapDef(r_bi_analyst),
   normalizeRoadmapDef(r_blockchain),
   normalizeRoadmapDef(r_c),

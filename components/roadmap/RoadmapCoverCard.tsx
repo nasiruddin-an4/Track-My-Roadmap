@@ -32,7 +32,7 @@ const levelLabel = (level: string) =>
  * otherwise a drawn scene in its colour with its logo or icon. The whole card is tinted in that colour. Hovering lifts
  * it, zooms the picture, plays the animated icons and brings in the arrow (always shown on touch screens).
  */
-export function RoadmapCoverCard({ rm }: { rm: CoverCardRoadmap }) {
+export function RoadmapCoverCard({ rm, pct }: { rm: CoverCardRoadmap; /** Percent done on this device; omit when nothing is ticked. */ pct?: number | null }) {
   return (
     <AnimateIcon animateOnHover asChild>
       <Link
@@ -50,6 +50,16 @@ export function RoadmapCoverCard({ rm }: { rm: CoverCardRoadmap }) {
                 className="object-cover transition duration-700 group-hover:scale-[1.06] motion-reduce:transition-none" />
             : <CoverScene cover={rm.cover} />}
           <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#111a30]/70 to-transparent" />
+          {pct != null && (
+            <>
+              <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1 rounded-full bg-[#0B1226]/80 px-2.5 py-1 font-mono text-[.72rem] font-semibold text-done ring-1 ring-done/40 backdrop-blur">
+                {pct === 100 ? "Done" : `${pct}% done`}
+              </span>
+              <span className="absolute inset-x-0 bottom-0 h-1 bg-black/40" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Your progress">
+                <i className="block h-full bg-done" style={{ width: Math.max(pct, 3) + "%" }} />
+              </span>
+            </>
+          )}
           {rm.featured && (
             <span className="absolute top-3.5 right-3.5 inline-flex items-center gap-1 rounded-full bg-[#FFC53D] px-2.5 py-1 text-[.72rem] font-bold text-[#2A1C00] shadow-[0_6px_16px_rgba(0,0,0,.35)]">
               <Star size={11} fill="currentColor" aria-hidden="true" /> Featured

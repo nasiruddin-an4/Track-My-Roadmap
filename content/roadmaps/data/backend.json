@@ -1,0 +1,398 @@
+{
+  "slug": "backend",
+  "title": "Backend Developer",
+  "tagline": "From how the internet works through a language, databases, APIs, auth, caching and security to testing, architecture and scale.",
+  "category": "Career path",
+  "level": "Beginner to advanced",
+  "localKey": "tmr-progress-backend",
+  "credit": {
+    "text": "Based on the Backend Developer roadmap from roadmap.sh (personal use)"
+  },
+  "phases": [
+    {
+      "id": "p1",
+      "title": "How the internet works",
+      "short": "Internet",
+      "description": "Understand the requests, names and servers behind every app before you build one.",
+      "items": [
+        [
+          "Internet",
+          [
+            "How does the internet work?",
+            "What is HTTP?",
+            "What is Domain Name?",
+            "What is hosting?",
+            "DNS and how it works?",
+            "Browsers and how they work?"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Pick a language",
+      "short": "Language",
+      "description": "Choose one backend language and get comfortable writing real programs with it.",
+      "items": [
+        [
+          "Pick a Language!",
+          [
+            "JavaScript",
+            "Python",
+            "Java",
+            "Go",
+            "C#",
+            "PHP",
+            "Ruby",
+            "Rust"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Version control",
+      "short": "Git",
+      "description": "Track every change with Git and share your code on a hosting service.",
+      "items": [
+        [
+          "Version Control Systems",
+          [
+            "Git"
+          ]
+        ],
+        [
+          "Repo Hosting Services",
+          [
+            "GitHub",
+            "GitLab?",
+            "Bitbucket?"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Relational databases",
+      "short": "SQL databases",
+      "description": "Store and query data in a relational database. Learn one well; the rest are similar.",
+      "items": [
+        [
+          "Relational Databases",
+          [
+            "PostgreSQL",
+            "MySQL?",
+            "MariaDB?",
+            "MS SQL?",
+            "Oracle?",
+            "SQLite?"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "APIs and authentication",
+      "short": "APIs & auth",
+      "description": "Design APIs other apps can call, and decide who is allowed to call them.",
+      "items": [
+        [
+          "Learn about APIs",
+          [
+            "REST",
+            "JSON APIs",
+            "GraphQL",
+            "gRPC?",
+            "SOAP?",
+            "Open API Specs?",
+            "HATEOAS?"
+          ]
+        ],
+        [
+          "Authentication",
+          [
+            "JWT",
+            "OAuth",
+            "Basic Authentication",
+            "Token Authentication",
+            "Cookie Based Auth",
+            "OpenID?",
+            "SAML?"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Caching",
+      "short": "Caching",
+      "description": "Make responses fast by keeping hot data close, on the server, the client and the CDN.",
+      "items": [
+        [
+          "Caching",
+          [
+            "Server Side",
+            "Client Side",
+            "CDN"
+          ]
+        ],
+        [
+          "Redis"
+        ],
+        [
+          "Memcached?"
+        ]
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Web security",
+      "short": "Security",
+      "description": "Protect your users and data: secure transport, safe headers, the common risks and proper password hashing.",
+      "items": [
+        [
+          "Web Security",
+          [
+            "HTTPS",
+            "SSL/TLS",
+            "CORS",
+            "CSP",
+            "OWASP Risks",
+            "Server Security",
+            "API Security Best Practices"
+          ]
+        ],
+        [
+          "Hashing Algorithms",
+          [
+            "bcrypt",
+            "scrypt",
+            "SHA?",
+            "MD5?"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p8",
+      "title": "Testing and CI/CD",
+      "short": "Testing & CI/CD",
+      "description": "Prove your code works with automated tests, then run them on every change.",
+      "items": [
+        [
+          "Testing",
+          [
+            "Unit Testing",
+            "Integration Testing",
+            "Functional Testing"
+          ]
+        ],
+        [
+          "CI / CD"
+        ]
+      ]
+    },
+    {
+      "id": "p9",
+      "title": "Databases in depth",
+      "short": "More databases",
+      "description": "Go beyond queries: ORMs, transactions, performance, migrations and how databases scale.",
+      "items": [
+        [
+          "More about Databases",
+          [
+            "ORMs",
+            "ACID",
+            "Transactions",
+            "N+1 Problem",
+            "Normalization",
+            "Failure Modes",
+            "Profiling Performance",
+            "Migrations"
+          ]
+        ],
+        [
+          "Scaling Databases",
+          [
+            "Database Indexes",
+            "Data Replication",
+            "Sharding Strategies",
+            "CAP Theorem"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p10",
+      "title": "Software design and architecture",
+      "short": "Architecture",
+      "description": "Learn the patterns and principles that keep a growing codebase and system easy to change.",
+      "items": [
+        [
+          "Design and Development Principles",
+          [
+            "GOF Design Patterns",
+            "Domain Driven Design",
+            "Test Driven Development",
+            "CQRS^",
+            "Event Sourcing^"
+          ]
+        ],
+        [
+          "Architectural Patterns",
+          [
+            "Monolithic Apps",
+            "Microservices",
+            "Serverless",
+            "Twelve Factor Apps",
+            "SOA?",
+            "Service Mesh^"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p11",
+      "title": "Containers and web servers",
+      "short": "Containers",
+      "description": "Package your app in containers and put a web server in front of it.",
+      "items": [
+        [
+          "Containerization vs Virtualization",
+          [
+            "Docker",
+            "LXC?"
+          ]
+        ],
+        [
+          "Kubernetes^"
+        ],
+        [
+          "Web Servers",
+          [
+            "Nginx",
+            "Apache?",
+            "Caddy?",
+            "MS IIS?"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p12",
+      "title": "Search, messaging and real-time",
+      "short": "Real-time",
+      "description": "Add full-text search, hand work to message queues and push live updates to clients.",
+      "items": [
+        [
+          "Search Engines",
+          [
+            "Elasticsearch",
+            "Solr?"
+          ]
+        ],
+        [
+          "Message Brokers",
+          [
+            "RabbitMQ",
+            "Kafka"
+          ]
+        ],
+        [
+          "Real-Time Data",
+          [
+            "WebSockets",
+            "Server Sent Events",
+            "Long Polling",
+            "Short Polling"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p13",
+      "title": "NoSQL databases",
+      "short": "NoSQL",
+      "description": "Know when a document, key-value, time-series, column or graph database fits better than SQL.",
+      "items": [
+        [
+          "Document DBs",
+          [
+            "MongoDB",
+            "CouchDB?"
+          ]
+        ],
+        [
+          "Key-Value DBs",
+          [
+            "Redis",
+            "DynamoDB?"
+          ]
+        ],
+        [
+          "Realtime DBs?",
+          [
+            "Firebase",
+            "RethinkDB"
+          ]
+        ],
+        [
+          "Time Series DBs?",
+          [
+            "InfluxDB",
+            "TimescaleDB"
+          ]
+        ],
+        [
+          "Column DBs?",
+          [
+            "Cassandra",
+            "HBase"
+          ]
+        ],
+        [
+          "Graph DBs?",
+          [
+            "Neo4j",
+            "AWS Neptune"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p14",
+      "title": "Building for scale",
+      "short": "Scale",
+      "description": "Keep the system up under heavy load, change it safely and see what it is doing in production.",
+      "items": [
+        [
+          "Types of Scaling"
+        ],
+        [
+          "Mitigation Strategies",
+          [
+            "Graceful Degradation",
+            "Throttling",
+            "Backpressure",
+            "Loadshifting",
+            "Circuit Breaker"
+          ]
+        ],
+        [
+          "Migration Strategies"
+        ],
+        [
+          "Observability",
+          [
+            "Instrumentation",
+            "Monitoring",
+            "Telemetry"
+          ]
+        ],
+        [
+          "Basic Infrastructure Knowledge?"
+        ]
+      ]
+    }
+  ]
+}

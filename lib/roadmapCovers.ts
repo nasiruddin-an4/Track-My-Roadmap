@@ -74,6 +74,7 @@ const COVERS: Record<string, Entry> = {
   "engineering-manager": { tint: "#F2A462", icon: "users" },
   "forward-deployed-engineer": { tint: "#FF8A4C", icon: "compass" },
   frontend: { tint: "#2DD4BF", icon: "layout" },
+  backend: { tint: "#5B8CFF", icon: "router" },
   "full-stack": { tint: "#7C95FF", icon: "layers" },
   "game-developer": { tint: "#FF6B9A", icon: "zap" },
   "inference-engineering": { tint: "#AE9BFF", icon: "gauge" },
