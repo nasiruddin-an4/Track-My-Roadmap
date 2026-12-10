@@ -66,8 +66,7 @@ export function SiteFooter({ note }: { note?: string }) {
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,#FF5A00,#7C95FF_50%,#43D399)] opacity-70"
       />
-      {/* extra room at the bottom, so the floating AI Tutor button never covers the credits */}
-      <div className="wrap pt-14 pb-24 sm:pt-16">
+      <div className="wrap pt-14 pb-8 sm:pt-16">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.1fr)] lg:gap-16">
           <div className="grid content-start gap-5">
             <Link href="/" aria-label="Track My Roadmap, home" className="w-fit">
@@ -106,8 +105,11 @@ export function SiteFooter({ note }: { note?: string }) {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/10 pt-6 text-[.82rem] text-white/45">
+        {/* the credits sit on the left: the floating AI Tutor button stays bottom-right on every page, and on
+            phones the right padding keeps wrapped credits out from under it */}
+        <div className="mt-12 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/10 pt-6 pr-16 text-[.82rem] text-white/45 sm:pr-0">
           <span>© 2026 Track My Roadmap</span>
+          <span aria-hidden="true" className="max-sm:hidden">·</span>
           <span>
             Made by{" "}
             <a

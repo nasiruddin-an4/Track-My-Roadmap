@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Outfit } from "next/font/google";
 import { Suspense } from "react";
+import { AiTutorButton } from "@/components/ai/AiTutorButton";
 import { AuthProvider } from "@/components/auth";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -68,6 +69,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={null}>
               <FeedbackButton />
             </Suspense>
+            {/* the app's one floating AI button, on every page (it hides itself on /ai and in the admin area) */}
+            <AiTutorButton />
           </ToastProvider>
         </AuthProvider>
       </body>

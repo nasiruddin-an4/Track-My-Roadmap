@@ -8,7 +8,6 @@ import { Arrow, Close, Search } from "@/components/icons";
 import { keyHash } from "@/lib/roadmap";
 import { TypeGlyph } from "@/components/roadmap/FeaturedRoadmapCard";
 import { RoadmapCoverCard, type CoverCardRoadmap } from "@/components/roadmap/RoadmapCoverCard";
-import { AiTutorButton } from "@/components/ai/AiTutorButton";
 import { CAREER_GROUPS, SKILL_GROUPS, type RoadmapGroup } from "@/content/roadmaps/groups";
 import { AiSuggestPanel, useAiSuggest } from "./AiSuggest";
 
@@ -168,8 +167,6 @@ export function RoadmapBrowser({ roadmaps, comingSoon, heading }: { roadmaps: Br
             </label>
           </div>
         </div>
-        {/* the app's one floating AI button (opens the AI Tutor chat) */}
-        <AiTutorButton />
       </div>
 
       <p className="vh" aria-live="polite">{results.length} roadmaps shown</p>

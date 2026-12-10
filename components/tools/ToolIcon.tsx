@@ -30,6 +30,34 @@ export const GROUP_TONE: Record<ToolGroup, string> = {
   bangla: "bg-done-soft text-done",
 };
 
+/** The same colours as GROUP_TONE, as "r g b" for the `--tint` pattern: rgb(var(--tint) / .1). */
+export const GROUP_TINT: Record<ToolGroup, string> = {
+  forms: "255 90 0",
+  templates: "242 164 98",
+  study: "174 155 255",
+  images: "124 149 255",
+  pdf: "255 138 143",
+  bangla: "67 211 153",
+};
+
+const GROUP_ICONS: Record<ToolGroup, React.ReactNode> = {
+  forms: ICONS["photo-signature-resizer"],
+  pdf: <><path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V6z" /><path d="M15 2v4h4" /><path d="M3 7v12a2 2 0 0 0 2 2h9" /></>,
+  images: ICONS["pdf-to-image"],
+  templates: ICONS["leave-application"],
+  bangla: ICONS["bijoy-unicode-converter"],
+  study: <><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="m19 15 .7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z" /></>,
+};
+
+/** A category's icon, drawn in the current text colour. */
+export function GroupIcon({ group, size = 16 }: { group: ToolGroup; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {GROUP_ICONS[group]}
+    </svg>
+  );
+}
+
 export function ToolIcon({ slug, group, size = 44 }: { slug: string; group: ToolGroup; size?: number }) {
   return (
     <span className={"grid flex-none place-items-center rounded-xl " + GROUP_TONE[group]} style={{ width: size, height: size }}>

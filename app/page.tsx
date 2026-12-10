@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AiTutorButton } from "@/components/ai/AiTutorButton";
 import { CountUp } from "@/components/home/CountUp";
 import { FinalArt } from "@/components/home/FinalArt";
 import {
@@ -203,7 +202,6 @@ export default function Home() {
       {/* hero */}
       <section className="relative isolate overflow-hidden">
         <HeroBackdrop />
-        <AiTutorButton />
         <div className="wrap grid grid-cols-[minmax(0,1fr)] items-center gap-14 pt-16 pb-[68vw] sm:pt-20 md:pb-24 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:pt-28 lg:pb-36">
           <div className="grid gap-7">
             <h1 className="m-0 font-display text-[clamp(2.5rem,5.2vw,4.1rem)] leading-[1.06] font-bold tracking-[-.035em]">

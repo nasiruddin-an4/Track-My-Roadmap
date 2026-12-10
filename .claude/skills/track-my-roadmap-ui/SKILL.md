@@ -12,30 +12,21 @@ The app has exactly **one** floating AI button: the blue "Ask AI Tutor" pill in
 Clicking it goes to the AI Tutor page, `/ai` (`components/ai/AiChat.tsx`). That page is the
 only place the tutor chat is shown.
 
-- **Always reuse it.** On any page that needs a floating AI button, render `<AiTutorButton />`.
+- **It's already on every page.** The root layout (`app/layout.tsx`) renders `<AiTutorButton />`
+  once, so the button shows on every page, from the moment it loads. Don't render it again in a
+  page or component; that would put two buttons on screen.
+- **Where it hides:** on `/ai` itself and in the admin area (`HIDDEN_ON` in the component), and
+  while the habit setup's sticky "Start tracking" bar (`.setup-f`) is on screen, where it would
+  cover that bar's button. If you add another sticky bar along the bottom of the screen, hide the
+  button there the same way, or keep the bar's right side clear.
 - **Never create a new one.** Don't add page-specific floating AI buttons ("Ask AI", orange pills,
   new FABs), or copies of its markup or styles.
 - **No chat popups.** Don't build chat modals, side panels or widgets. A floating chat panel was
   tried and rejected; tutor conversations belong on `/ai`.
-- **Changing the button:** if a page needs something new from it, add an optional prop to
-  `AiTutorButton` and keep its look, label and destination.
-
-### How to use it
-
-```tsx
-import { AiTutorButton } from "@/components/ai/AiTutorButton";
-
-<section className="relative ...">   {/* the hero, a toolbar... */}
-  ...
-  <AiTutorButton />
-</section>
-```
-
-Placement: put it **inside** the section it should appear after, and give that section
-`position: relative` (`relative`). The button stays hidden until that section has scrolled above
-the viewport, then slides in. It portals to `<body>`, so it can sit anywhere in that section.
-
-Current uses: home page (in the hero) and `/roadmaps` (in the search toolbar).
+- **Changing the button:** change `AiTutorButton` itself, and keep its look, label and
+  destination.
+- **Keep the bottom-right corner clear.** The button sits 16px from the bottom-right of the
+  screen (a 56px circle on phones). The footer keeps its credits on the left for this reason.
 
 Small inline "Ask AI" controls that belong to a specific widget are fine, such as the button
 inside the /roadmaps search box, which shows AI picks inline (`components/roadmap/AiSuggest.tsx`).
