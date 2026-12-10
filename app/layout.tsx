@@ -69,8 +69,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={null}>
               <FeedbackButton />
             </Suspense>
-            {/* the app's one floating AI button, on every page (it hides itself on /ai and in the admin area) */}
-            <AiTutorButton />
+            {/* the app's one floating AI button, on every page (it hides itself on /ai and in the admin area).
+                It reads the address, so it streams in after the page is prerendered */}
+            <Suspense fallback={null}>
+              <AiTutorButton />
+            </Suspense>
           </ToastProvider>
         </AuthProvider>
       </body>
