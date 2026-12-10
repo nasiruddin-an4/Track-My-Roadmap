@@ -40,7 +40,8 @@ export function SiteHeader() {
   const path = usePathname();
   useEffect(() => { escapeInAppOnce(); }, []);
 
-  // no divider line; a soft shadow under the header, a little stronger once the page scrolls under it
+  // no divider line, and no shadow at the top of the page; a soft shadow fades in once the page scrolls under it
+  // (the same shadow, see-through at the top, so it fades rather than jumps)
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8);
@@ -50,7 +51,7 @@ export function SiteHeader() {
   }, []);
 
   return (
-    <header className={"site-top sticky top-0 z-20 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-lg transition-shadow duration-300 " + (scrolled ? "shadow-[0_12px_32px_-12px_rgba(0,0,0,.7)]" : "shadow-[0_6px_24px_-10px_rgba(0,0,0,.45)]")}>
+    <header className={"site-top sticky top-0 z-20 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-lg transition-shadow duration-300 " + (scrolled ? "shadow-[0_12px_32px_-12px_rgba(0,0,0,.7)]" : "shadow-[0_12px_32px_-12px_rgba(0,0,0,0)]")}>
       <div className="wrap grid h-[var(--top)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr] md:gap-4">
         <Link href="/" aria-label="Track My Roadmap, home" className="flex items-center gap-2.5 justify-self-start font-display text-[1.08rem] font-bold tracking-[-.01em] whitespace-nowrap">
           <Logo size={36} className="rounded-[9px] sm:hidden" />
