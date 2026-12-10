@@ -8,6 +8,7 @@ import { BookOpen } from "@/components/animate-ui/icons/book-open";
 import { ChartColumnIncreasing } from "@/components/animate-ui/icons/chart-column-increasing";
 import { Layers } from "@/components/animate-ui/icons/layers";
 import { Star } from "@/components/animate-ui/icons/star";
+import { levelLabel } from "@/lib/roadmap";
 import type { RoadmapCover } from "@/lib/roadmapCovers";
 import { COVER_ICONS } from "./coverIcons";
 
@@ -23,9 +24,6 @@ export type CoverCardRoadmap = {
   cover: RoadmapCover;
 };
 
-/** "Beginner to advanced" → "Beginner → Advanced" */
-const levelLabel = (level: string) =>
-  level.split(/\s+to\s+/i).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" → ");
 
 /**
  * A roadmap card with a big picture on top: the roadmap's illustration (public/covers/<slug>.*) when there is one,
@@ -45,10 +43,7 @@ export function RoadmapCoverCard({ rm, pct }: { rm: CoverCardRoadmap; /** Percen
       >
         {/* picture */}
         <div className="relative aspect-video overflow-hidden">
-          {rm.cover.image
-            ? <Image src={rm.cover.image} alt="" fill sizes="(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw"
-                className="object-cover transition duration-700 group-hover:scale-[1.06] motion-reduce:transition-none" />
-            : <CoverScene cover={rm.cover} />}
+          <RoadmapCoverArt cover={rm.cover} sizes="(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw" />
           <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#111a30]/70 to-transparent" />
           {pct != null && (
             <>
@@ -94,6 +89,17 @@ function Pill({ icon, children }: { icon: React.ReactNode; children: React.React
       {children}
     </li>
   );
+}
+
+/**
+ * A roadmap's cover picture, filling its (position: relative) box: the illustration if there is one, else the drawn
+ * scene. Set --tint on a parent. Used by the cards and the big picture on a roadmap's own page.
+ */
+export function RoadmapCoverArt({ cover, sizes, priority = false }: { cover: RoadmapCover; sizes: string; priority?: boolean }) {
+  return cover.image
+    ? <Image src={cover.image} alt="" fill sizes={sizes} priority={priority}
+        className="object-cover transition duration-700 group-hover:scale-[1.06] motion-reduce:transition-none" />
+    : <CoverScene cover={cover} />;
 }
 
 /**

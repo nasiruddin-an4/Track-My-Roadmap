@@ -18,6 +18,8 @@ const STYLES = {
   outline: "min-h-11 gap-2.5 rounded-full border border-line bg-bg/60 px-4 text-[.95rem] text-ink hover:border-muted",
   /** compact blue button for the header */
   nav: "min-h-10 gap-2 rounded-[11px] bg-route pr-3.5 pl-1.5 text-[.95rem] text-route-ink hover:brightness-110 sm:pr-4",
+  /** plain underlined text link, for inside a sentence */
+  link: "text-route underline decoration-route/40 underline-offset-4 hover:decoration-route",
 };
 
 export function SignInButton({ className = "", label = "Sign in", wideLabel, next, primary = false, variant }: {
@@ -62,7 +64,7 @@ export function SignInButton({ className = "", label = "Sign in", wideLabel, nex
   }
 
   return (
-    <div className="relative" ref={box}>
+    <div className={"relative" + (v === "link" ? " inline-block" : "")} ref={box}>
       <button type="button" onClick={start} disabled={busy}
         className={"inline-flex items-center justify-center font-semibold whitespace-nowrap disabled:cursor-progress disabled:opacity-60 " + STYLES[v] + " " + className}>
         {v === "primary" && <span className="grid size-6 place-items-center rounded-full bg-white"><Google size={15} /></span>}

@@ -282,6 +282,10 @@ export function topicInfo(rm: Roadmap, key: string): { topic: string; card: stri
   return null;
 }
 
+/** "Beginner to advanced" → "Beginner → Advanced" */
+export const levelLabel = (level: string) =>
+  level.split(/\s+to\s+/i).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" → ");
+
 /** Short labels for what a phase covers: card titles, or the topics themselves for "Key concepts" groups. */
 export function phaseHighlights(ph: Phase, max = 8): { items: string[]; more: number } {
   const all = ph.cards.flatMap((c) => (c.key ? [c.title] : c.rows.map((r) => r.name))); // "Key concepts" groups have no key

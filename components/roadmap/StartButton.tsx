@@ -9,12 +9,20 @@ import { SignInButton } from "@/components/SignInButton";
 /**
  * "Start progress" on a roadmap overview. Signed in: straight to the tracker.
  * Signed out: Google sign-in first, then back to the tracker.
+ * `link`: the same, as a plain underlined text link (for inside a sentence) instead of a button.
  */
-export function StartButton({ slug, localKey, units, note = true }: { slug: string; localKey: string; units: string[][]; note?: boolean }) {
+export function StartButton({ slug, localKey, units, note = true, link = false }: { slug: string; localKey: string; units: string[][]; note?: boolean; link?: boolean }) {
   const { configured, ready, user } = useAuth();
   const pct = useLocalProgress(localKey, units);
   const track = `/roadmaps/${slug}/track`;
   const signedIn = !configured || !!user;
+
+  if (link) {
+    const label = pct !== null ? `Continue · ${pct}%` : "Start this roadmap";
+    return signedIn
+      ? <Link href={track} prefetch className="font-semibold text-route underline decoration-route/40 underline-offset-4 hover:decoration-route">{label} →</Link>
+      : ready ? <SignInButton variant="link" label={`${label} →`} next={track} /> : <span className="font-semibold text-route/60">{label} →</span>;
+  }
 
   return (
     <div className="grid justify-items-start gap-3">

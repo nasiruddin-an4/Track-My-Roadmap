@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AnimateIcon } from "@animate-ui/react/icons";
+import { Sparkles } from "@/components/animate-ui/icons/sparkles";
 import { Arrow, Close, Search } from "@/components/icons";
 import { keyHash } from "@/lib/roadmap";
 import { TypeGlyph } from "@/components/roadmap/FeaturedRoadmapCard";
 import { RoadmapCoverCard, type CoverCardRoadmap } from "@/components/roadmap/RoadmapCoverCard";
+import { AiTutorButton } from "@/components/ai/AiTutorButton";
+import { CAREER_GROUPS, SKILL_GROUPS, type RoadmapGroup } from "@/content/roadmaps/groups";
+import { AiSuggestPanel, useAiSuggest } from "./AiSuggest";
 
 export type BrowseRoadmap = CoverCardRoadmap & {
   years?: string;
@@ -83,12 +88,28 @@ export function RoadmapBrowser({ roadmaps, comingSoon, heading }: { roadmaps: Br
     () => roadmaps.filter((r) => progress[r.slug] != null).sort((a, b) => (progress[b.slug] ?? 0) - (progress[a.slug] ?? 0)),
     [roadmaps, progress],
   );
+  // "Ask AI": the AI Tutor answers right here with the roadmaps that fit the search (see AiSuggest.tsx)
+  const { ai, ask, close } = useAiSuggest(roadmaps);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [aiHint, setAiHint] = useState(false);
+  const askAi = () => {
+    const q = query.trim();
+    if (!q) {
+      // nothing typed yet: take them to the search box and say what to do
+      toolbarRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      inputRef.current?.focus({ preventScroll: true });
+      setAiHint(true);
+      return;
+    }
+    setAiHint(false);
+    void ask(q, `I searched the roadmaps for "${q}". Which roadmaps fit what I'm looking for?`);
+  };
   const reset = () => { setQuery(""); setFilter("all"); setSort("featured"); inputRef.current?.focus(); };
 
   return (
     <div className="grid gap-10 pb-16">
       {/* toolbar */}
-      <div className="-mx-4 border-b border-line/60 bg-bg/90 px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border sm:px-2.5">
+      <div ref={toolbarRef} className="relative -mx-4 border-b border-line/60 bg-bg/90 px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border sm:px-2.5">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:grid-cols-[auto_minmax(0,1fr)_auto]">
           {heading && (
             <h1 className="m-0 font-display text-[clamp(1.5rem,2.4vw,1.85rem)] leading-tight font-bold tracking-[-.03em] whitespace-nowrap md:col-span-2 lg:col-span-1 lg:pr-2 lg:pl-1.5">
@@ -102,9 +123,13 @@ export function RoadmapBrowser({ roadmaps, comingSoon, heading }: { roadmaps: Br
               ref={inputRef}
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); } }}
-              placeholder="Search roles, skills or topics — e.g. React, Docker"
+              onChange={(e) => { setQuery(e.target.value); setAiHint(false); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); }
+                // nothing matches: Enter asks the AI instead
+                if (e.key === "Enter" && query.trim() && !results.length) { e.preventDefault(); askAi(); }
+              }}
+              placeholder={aiHint ? "Type what you want to learn, then press Ask AI" : "Search roles, skills or topics — e.g. React, Docker"}
               className="h-full min-w-0 flex-1 bg-transparent text-[.98rem] text-ink outline-none placeholder:text-muted/80 [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
@@ -112,9 +137,14 @@ export function RoadmapBrowser({ roadmaps, comingSoon, heading }: { roadmaps: Br
                 className="grid size-7 place-items-center rounded-lg text-muted hover:bg-sunk hover:text-ink">
                 <Close size={14} />
               </button>
-            ) : (
-              <kbd className="hidden rounded-md border border-line px-1.5 font-mono text-[.72rem] text-muted sm:inline">/</kbd>
-            )}
+            ) : null}
+            <AnimateIcon animateOnHover asChild>
+              <button type="button" onClick={askAi} title="Can’t find it? Ask the AI"
+                className={"-mr-2 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-highlight/12 px-2.5 text-[.84rem] font-semibold text-[#FF8A4C] ring-1 ring-highlight/30 transition hover:bg-highlight/20 hover:text-[#FFA36E] " + (aiHint ? "motion-safe:animate-pulse" : "")}>
+                <Sparkles size={15} aria-hidden="true" />
+                Ask AI
+              </button>
+            </AnimateIcon>
           </label>
 
           <div className="flex items-center justify-between gap-2">
@@ -138,9 +168,13 @@ export function RoadmapBrowser({ roadmaps, comingSoon, heading }: { roadmaps: Br
             </label>
           </div>
         </div>
+        {/* the app's one floating AI button (opens the AI Tutor chat) */}
+        <AiTutorButton />
       </div>
 
       <p className="vh" aria-live="polite">{results.length} roadmaps shown</p>
+
+      {ai && <AiSuggestPanel ai={ai} roadmaps={roadmaps} progress={progress} onClose={close} onRetry={() => void ask(ai.label, ai.question)} />}
 
       {browsing ? (
         <>
@@ -179,14 +213,21 @@ export function RoadmapBrowser({ roadmaps, comingSoon, heading }: { roadmaps: Br
           action={<button type="button" onClick={reset} className="text-[.9rem] font-semibold text-route hover:underline">Clear filters</button>}>
           <CardGrid items={results} progress={progress} />
         </Section>
-      ) : (
+      ) : ai ? null : (
         <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed border-line px-6 py-14 text-center">
           <span className="grid size-12 place-items-center rounded-full bg-surface text-muted"><Search size={20} /></span>
           <h2 className="m-0 font-display text-[1.25rem] font-bold">No roadmaps match “{query.trim()}”</h2>
-          <p className="m-0 max-w-[44ch] text-muted">Try a broader word like a language (Python), a tool (Docker) or a role (Backend).</p>
-          <button type="button" onClick={reset} className="mt-2 rounded-xl bg-route px-4 py-2 font-semibold text-route-ink hover:brightness-110">
-            Show all roadmaps
-          </button>
+          <p className="m-0 max-w-[48ch] text-muted">Try a broader word like a language (Python), a tool (Docker) or a role (Backend), or ask the AI Tutor to find the right roadmap for you.</p>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <AnimateIcon animateOnHover asChild>
+              <button type="button" onClick={askAi} className="inline-flex items-center gap-2 rounded-xl bg-route px-4 py-2 font-semibold text-route-ink hover:brightness-110">
+                <Sparkles size={17} aria-hidden="true" /> Ask the AI
+              </button>
+            </AnimateIcon>
+            <button type="button" onClick={reset} className="rounded-xl border border-line px-4 py-2 font-semibold text-muted hover:border-muted hover:text-ink">
+              Show all roadmaps
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -256,21 +297,7 @@ function Section({ id, title, note, count, icon, tone = "route", action, childre
   );
 }
 
-/** Themed groups inside "Career paths" and "Skills", so the long lists read section by section. */
-type Group = { title: string; slugs: string[] };
-// Nine cards per group (three full rows on desktop). The "Coming soon" tile counts in the first group.
-const CAREER_GROUPS: Group[] = [
-  { title: "Software, web & design", slugs: ["software-engineer", "frontend", "backend", "full-stack", "android", "software-architect", "game-developer", "server-side-game-developer", "ux-design"] },
-  { title: "AI & data", slugs: ["ai-engineer", "ai-data-scientist", "ai-product-builder", "machine-learning", "inference-engineering", "forward-deployed-engineer", "data-analyst", "data-engineer", "bi-analyst"] },
-  { title: "DevOps, security & leadership", slugs: ["devops-beginner", "devops", "devsecops", "cyber-security", "network-engineer", "blockchain", "product-manager", "engineering-manager", "devrel"] },
-];
-const SKILL_GROUPS: Group[] = [
-  { title: "Programming languages", slugs: ["python", "javascript", "typescript", "java", "c", "cpp", "golang", "rust", "kotlin"] },
-  { title: "Web, mobile & data", slugs: ["nextjs", "nodejs", "angular", "django", "flutter", "php", "mongodb", "power-bi", "seo"] },
-  { title: "Cloud, systems & CS fundamentals", slugs: ["aws", "cloud-computing", "docker", "kubernetes", "redis", "ai-agents", "system-design", "datastructures-and-algorithms", "leetcode"] },
-];
-
-function GroupedGrid({ groups, items, progress, extra = [] }: { groups: Group[]; items: BrowseRoadmap[]; progress: Record<string, number | null>; extra?: ComingSoon[] }) {
+function GroupedGrid({ groups, items, progress, extra = [] }: { groups: RoadmapGroup[]; items: BrowseRoadmap[]; progress: Record<string, number | null>; extra?: ComingSoon[] }) {
   const bySlug = new Map(items.map((r) => [r.slug, r]));
   const placed = new Set(groups.flatMap((g) => g.slugs));
   // Anything new that isn't in a group yet still shows, in its own "More" group at the end.
