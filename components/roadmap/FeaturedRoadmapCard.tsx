@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { Arrow } from "@/components/icons";
+import { AnimateIcon } from "@animate-ui/react/icons";
+import { ArrowRight } from "@/components/animate-ui/icons/arrow-right";
+import { Route } from "@/components/animate-ui/icons/route";
+import { Star } from "@/components/animate-ui/icons/star";
+import { Terminal } from "@/components/animate-ui/icons/terminal";
 
 /** Soft accent colours (as "r g b") for featured cards, used in turn: blue, violet, teal. */
 export const FEATURED_TINTS = ["124 149 255", "174 155 255", "92 207 217"];
@@ -27,6 +31,7 @@ export function FeaturedRoadmapCard({ rm, tint = FEATURED_TINTS[0], pct, size = 
   const isSkill = rm.category === "Skill";
   const started = pct != null;
   return (
+    <AnimateIcon animateOnHover asChild>
     <Link
       href={`/roadmaps/${rm.slug}`}
       style={{ "--tint": tint } as React.CSSProperties}
@@ -74,11 +79,12 @@ export function FeaturedRoadmapCard({ rm, tint = FEATURED_TINTS[0], pct, size = 
           </div>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[rgb(var(--tint)/.12)] px-3 py-1.5 text-[.85rem] font-semibold text-[rgb(var(--tint))] transition-colors group-hover:bg-[rgb(var(--tint))] group-hover:text-route-ink">
             {started ? "Continue" : "Start"}
-            <span className="transition-transform duration-200 group-hover:translate-x-0.5"><Arrow size={15} /></span>
+            <ArrowRight size={15} />
           </span>
         </div>
       </div>
     </Link>
+    </AnimateIcon>
   );
 }
 
@@ -116,20 +122,12 @@ function ProgressLine({ pct }: { pct: number }) {
 }
 
 function StarIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="m12 2.8 2.8 5.7 6.3.9-4.55 4.43 1.08 6.27L12 17.14l-5.63 2.96 1.08-6.27L2.9 9.4l6.3-.91L12 2.8Z" />
-    </svg>
-  );
+  return <Star size={11} fill="currentColor" aria-hidden="true" />;
 }
 
-/** Route glyph for career paths, code glyph for skills. */
+/** Route glyph for career paths, terminal glyph for skills. They animate when a parent AnimateIcon is hovered. */
 export function TypeGlyph({ skill, size = 19 }: { skill: boolean; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {skill
-        ? <path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" />
-        : <><circle cx="6" cy="18" r="2" /><circle cx="18" cy="6" r="2" /><path d="M8 18h3a3 3 0 0 0 3-3v-3a3 3 0 0 1 3-3" /></>}
-    </svg>
-  );
+  return skill
+    ? <Terminal size={size} strokeWidth={1.8} aria-hidden="true" />
+    : <Route size={size} strokeWidth={1.8} aria-hidden="true" />;
 }

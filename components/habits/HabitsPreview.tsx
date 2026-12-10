@@ -1,4 +1,4 @@
-import { Check } from "@/components/icons";
+import { Check } from "@/components/animate-ui/icons/check";
 
 /* A small, non-interactive picture of the habit tracker, built from its own styles. */
 
@@ -21,7 +21,7 @@ export function HabitsPreview() {
             {ROWS.map(([name, on]) => (
               <label key={name} className="row !min-h-10">
                 <input type="checkbox" defaultChecked={on} tabIndex={-1} />
-                <span className="cb"><Check /></span><span className="rl !text-[.92rem]">{name}</span>
+                <span className="cb">{on && <Check size={12} strokeWidth={3.4} animateOnView aria-hidden="true" />}</span><span className="rl !text-[.92rem]">{name}</span>
               </label>
             ))}
           </div>
