@@ -1,18 +1,21 @@
 import { dbFail, fail, json, readJson, requireViewer } from "@/lib/cv/api";
 import { createCv, isLimitError, listCvs, setSourceFile } from "@/lib/cv/repo";
-import { cvCreateSchema, emptyCv } from "@/lib/cv/schema";
+import { exampleCv } from "@/lib/cv/examples";
+import { cvCreateSchema, emptyCv, readCvData } from "@/lib/cv/schema";
 import { attachUpload, isUploadName } from "@/lib/cv/storage";
 
 /**
- * GET  /api/cv   → { cvs: CvSummary[] }   the signed-in person's CVs, newest first
- * POST /api/cv   { title?, pageSize?, data?, upload? } → { cv }   a new CV; without `data`, a blank one with the
- *                person's name and email from their account. `upload` (from /api/cv/parse) attaches the original file.
+ * GET  /api/cv   → { cvs: CvSummary[] }   the signed-in person's CVs, newest first, with their content for previews
+ * POST /api/cv   { title?, pageSize?, data?, template?, example?, upload? } → { cv }   a new CV. Without `data`: one
+ *                with the person's name and email from their account, in `template`'s design, either blank or (with
+ *                `example`) filled with example text to replace. `upload` (from /api/cv/parse) attaches the original file.
  */
 export async function GET() {
   const v = await requireViewer();
   if (v instanceof Response) return v;
   try {
-    return json({ cvs: await listCvs(v.sb, v.uid) });
+    const cvs = await listCvs(v.sb, v.uid);
+    return json({ cvs: cvs.map((c) => ({ ...c, data: readCvData(c.data) })) });
   } catch (e) {
     return dbFail(e, "cv list", "Couldn’t load your CVs. Please try again.");
   }
@@ -29,7 +32,9 @@ export async function POST(req: Request) {
     const cv = await createCv(v.sb, v.uid, {
       title: p.title ?? "My CV",
       pageSize: p.pageSize ?? "a4",
-      data: p.data ?? emptyCv({ name: v.name, email: v.email }),
+      data: p.data ?? (p.example
+        ? exampleCv({ name: v.name, email: v.email }, p.template)
+        : { ...emptyCv({ name: v.name, email: v.email }), ...(p.template ? { template: p.template } : {}) }),
     });
     const upload = (body as { upload?: unknown } | null)?.upload;
     if (isUploadName(upload)) {

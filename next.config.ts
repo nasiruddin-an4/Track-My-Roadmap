@@ -14,12 +14,8 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   cacheComponents: true,
-  // CV PDF rendering and CV file reading load their own engines and fonts at run time; keep them out of the bundle
+  // CV PDF rendering and CV file reading load their own engines at run time; keep them out of the bundle
   serverExternalPackages: ["@react-pdf/renderer", "unpdf", "mammoth"],
-  // Bengali CVs embed Hind Siliguri, read from disk by lib/cv/pdf.tsx; ship the files with the routes that make PDFs
-  outputFileTracingIncludes: {
-    "/api/cv/**/*": ["./lib/cv/fonts/**/*"],
-  },
   partialPrefetching: true,
   turbopack: {
     rules: {

@@ -5,9 +5,6 @@
   "category": "Skill",
   "level": "Beginner to advanced",
   "localKey": "tmr-progress-c",
-  "credit": {
-    "text": "Based on the C Programming roadmap from roadmap.sh (personal use)"
-  },
   "phases": [
     {
       "id": "p1",

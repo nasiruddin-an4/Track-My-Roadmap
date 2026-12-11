@@ -42,5 +42,5 @@ next-env.d.ts
 !.env.example
 .DS_Store
 
-# roadmap.sh PDFs: personal reference only, not for publishing
+# source roadmap PDFs: personal reference only, not for publishing
 /all roadmap pdf/

@@ -5,9 +5,6 @@
   "category": "Skill",
   "level": "Beginner to advanced",
   "localKey": "tmr-progress-python",
-  "credit": {
-    "text": "Based on the Python roadmap from roadmap.sh (personal use)"
-  },
   "phases": [
     {
       "id": "p1",

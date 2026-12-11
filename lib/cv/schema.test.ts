@@ -68,6 +68,12 @@ test("missing required parts are refused", () => {
   assert.equal(parseCvData({ basics: { name: "x", email: "" } }).ok, false);
 });
 
+test("readCvData still opens a CV saved with the old language setting, without it", () => {
+  const cv = readCvData({ ...valid(), locale: "bn" });
+  assert.equal(cv.basics.name, "Jane Doe");
+  assert.equal("locale" in cv, false);
+});
+
 test("readCvData falls back to a blank CV for broken rows", () => {
   assert.deepEqual(readCvData({ nonsense: true }), emptyCv());
   assert.equal(readCvData(valid()).basics.name, "Jane Doe");

@@ -30,7 +30,6 @@ export type RoadmapDef = {
   level: string;
   /** localStorage key for progress on this device */
   localKey: string;
-  credit?: { text: string };
   phases: PhaseDef[];
 };
 

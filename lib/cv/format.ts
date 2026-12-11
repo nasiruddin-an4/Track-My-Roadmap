@@ -5,7 +5,7 @@
  *
  * Type-only imports here (no local runtime imports): the unit tests run this file directly with `node --test`.
  */
-import type { CvData, CvLocale, SectionKey } from "./schema";
+import type { CvData, SectionKey } from "./schema";
 
 export const SECTION_LABELS: Record<SectionKey, string> = {
   summary: "Summary",
@@ -17,39 +17,20 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
   languages: "Languages",
 };
 
-/** Section names as Bengali CVs in Bangladesh usually write them. */
-export const SECTION_LABELS_BN: Record<SectionKey, string> = {
-  summary: "সারসংক্ষেপ",
-  skills: "দক্ষতা",
-  work: "কর্ম অভিজ্ঞতা",
-  projects: "প্রকল্প",
-  education: "শিক্ষাগত যোগ্যতা",
-  certificates: "সার্টিফিকেট ও প্রশিক্ষণ",
-  languages: "ভাষা",
-};
-
-export const sectionLabel = (k: SectionKey, locale: CvLocale = "en") => (locale === "bn" ? SECTION_LABELS_BN : SECTION_LABELS)[k];
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_BN = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
-const WORDS = { en: { present: "Present", result: "Result" }, bn: { present: "বর্তমান", result: "ফলাফল" } } as const;
 
-/** 2023 → ২০২৩ */
-export const bengaliDigits = (s: string) => s.replace(/\d/g, (d) => String.fromCharCode(0x09e6 + Number(d)));
-
-/** "2023-05" → "May 2023" (or "মে ২০২৩"), "2023" → "2023". Anything else comes back as it was. */
-export function fmtDate(d?: string, locale: CvLocale = "en"): string {
+/** "2023-05" → "May 2023", "2023" → "2023". Anything else comes back as it was. */
+export function fmtDate(d?: string): string {
   if (!d) return "";
   const m = /^(\d{4})(?:-(\d{2}))?/.exec(d.trim());
   if (!m) return d.trim();
-  const month = m[2] ? (locale === "bn" ? MONTHS_BN : MONTHS)[Number(m[2]) - 1] : undefined;
-  const year = locale === "bn" ? bengaliDigits(m[1]) : m[1];
-  return month ? `${month} ${year}` : year;
+  const month = m[2] ? MONTHS[Number(m[2]) - 1] : undefined;
+  return month ? `${month} ${m[1]}` : m[1];
 }
 
 /** "May 2023 – Jun 2024", or "May 2023 – Present" when `ongoing` and there's no end date. */
-export function dateRange(start?: string, end?: string, ongoing = false, locale: CvLocale = "en"): string {
-  const a = fmtDate(start, locale), b = fmtDate(end, locale) || (ongoing && a ? WORDS[locale].present : "");
+export function dateRange(start?: string, end?: string, ongoing = false): string {
+  const a = fmtDate(start), b = fmtDate(end) || (ongoing && a ? "Present" : "");
   if (a && b) return `${a} – ${b}`;
   return a || b;
 }
@@ -97,6 +78,26 @@ export function skillLine(s: CvData["skills"][number]): string {
   return name && words ? `${name}: ${words}` : name || words;
 }
 
+/** Skill groups as a name and its keywords, for designs that set them on separate lines (the side column). */
+export function skillGroups(d: CvData): { name: string; words: string }[] {
+  return d.skills
+    .map((s) => ({ name: s.name.trim(), words: s.keywords.map((w) => w.trim()).filter(Boolean).join(", ") }))
+    .filter((g) => g.name || g.words);
+}
+
+/** Skill groups with their keywords kept apart, for designs that show each skill as a tag. */
+export function skillTags(d: CvData): { name: string; words: string[] }[] {
+  return d.skills
+    .map((s) => ({ name: s.name.trim(), words: s.keywords.map((w) => w.trim()).filter(Boolean) }))
+    .filter((g) => g.name || g.words.length);
+}
+
+/** Languages one per line, "Bengali (Native)". */
+export function languageLines(d: CvData): string[] {
+  return (d.languages ?? []).filter((l) => l.language.trim())
+    .map((l) => (l.fluency?.trim() ? `${l.language.trim()} (${l.fluency.trim()})` : l.language.trim()));
+}
+
 /** "Jane-Doe-CV.pdf". Letters, digits and dashes only, so it's safe in a download header. */
 export function cvFileName(name: string, ext = "pdf"): string {
   const base = name.normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 60);
@@ -111,13 +112,20 @@ export function cvFileName(name: string, ext = "pdf"): string {
 
 /** A piece of text, optionally bold. A line is a list of runs. */
 export type Run = { text: string; bold?: boolean };
-/** One job, project or school: a heading line, a grey date line, paragraphs, bullet points. */
-export type Entry = { head: Run[]; meta?: string; paras: string[]; bullets: string[] };
+/**
+ * One job, project or school: a heading line, a grey date line, paragraphs, bullet points. The heading's parts are
+ * also kept apart (title, organisation, place, the dates or link for the right-hand side, a note such as a result)
+ * for designs that set the dates on the right of the title.
+ */
+export type Entry = {
+  head: Run[]; meta?: string; paras: string[]; bullets: string[];
+  title: string; org?: string; place?: string; right?: string; note?: string;
+};
 /** Plain lines (summary, skills, certificates, languages) or entries (experience, projects, education). */
 export type LaidSection =
   | { key: SectionKey; title: string; kind: "lines"; lines: Run[][] }
   | { key: SectionKey; title: string; kind: "entries"; entries: Entry[] };
-export type CvLayout = { locale: CvLocale; name: string; label: string; contact: string; sections: LaidSection[] };
+export type CvLayout = { name: string; label: string; contact: string; sections: LaidSection[] };
 
 const tt = (s?: string) => (s ?? "").trim();
 const joined = (...parts: (string | undefined)[]) => parts.map(tt).filter(Boolean).join(", ");
@@ -126,8 +134,7 @@ const head = (bold: string, rest?: string): Run[] => [{ text: bold, bold: true }
 
 function laySection(d: CvData, key: SectionKey): LaidSection | null {
   if (!hasContent(d, key)) return null;
-  const lc = d.locale ?? "en";
-  const title = sectionLabel(key, lc);
+  const title = SECTION_LABELS[key];
   switch (key) {
     case "summary":
       return { key, title, kind: "lines", lines: [[{ text: tt(d.basics.summary) }]] };
@@ -136,21 +143,29 @@ function laySection(d: CvData, key: SectionKey): LaidSection | null {
     case "work":
       return { key, title, kind: "entries", entries: d.work.filter((w) => tt(w.position) || tt(w.name)).map((w) => ({
         head: head(tt(w.position) || tt(w.name), joined(tt(w.position) ? w.name : "", w.location)),
-        meta: dateRange(w.startDate, w.endDate, true, lc) || undefined, paras: [], bullets: bulletsOf(w.highlights),
+        meta: dateRange(w.startDate, w.endDate, true) || undefined, paras: [], bullets: bulletsOf(w.highlights),
+        title: tt(w.position) || tt(w.name), org: tt(w.position) ? tt(w.name) : "", place: tt(w.location),
+        right: dateRange(w.startDate, w.endDate, true),
       })) };
     case "projects":
       return { key, title, kind: "entries", entries: d.projects.filter((p) => tt(p.name)).map((p) => ({
         head: head(tt(p.name), tt(p.url)), paras: tt(p.description) ? [tt(p.description)] : [], bullets: bulletsOf(p.highlights),
+        title: tt(p.name), right: tt(p.url),
       })) };
     case "education":
       return { key, title, kind: "entries", entries: d.education.filter((e) => tt(e.institution)).map((e) => {
         const what = joined(e.studyType, e.area);
-        const meta = [dateRange(e.startDate, e.endDate, false, lc), tt(e.score) && `${WORDS[lc].result}: ${tt(e.score)}`].filter(Boolean).join(" | ");
-        return { head: head(what || tt(e.institution), what ? tt(e.institution) : undefined), meta: meta || undefined, paras: [], bullets: [] };
+        const dates = dateRange(e.startDate, e.endDate, false);
+        const score = tt(e.score) ? `Result: ${tt(e.score)}` : "";
+        const meta = [dates, score].filter(Boolean).join(" | ");
+        return {
+          head: head(what || tt(e.institution), what ? tt(e.institution) : undefined), meta: meta || undefined, paras: [], bullets: [],
+          title: what || tt(e.institution), org: what ? tt(e.institution) : "", right: dates, note: score,
+        };
       }) };
     case "certificates":
       return { key, title, kind: "lines", lines: d.certificates.filter((c) => tt(c.name)).map((c) => {
-        const by = joined(c.issuer, fmtDate(c.date, lc));
+        const by = joined(c.issuer, fmtDate(c.date));
         return [{ text: tt(c.name), bold: true }, ...(by ? [{ text: ` — ${by}` }] : []), ...(tt(c.url) ? [{ text: ` | ${tt(c.url)}` }] : [])];
       }) };
     case "languages":
@@ -161,7 +176,7 @@ function laySection(d: CvData, key: SectionKey): LaidSection | null {
 
 export function layoutCv(d: CvData): CvLayout {
   return {
-    locale: d.locale ?? "en", name: tt(d.basics.name), label: tt(d.basics.label), contact: contactParts(d.basics).join(" | "),
+    name: tt(d.basics.name), label: tt(d.basics.label), contact: contactParts(d.basics).join(" | "),
     sections: d.sectionOrder.map((k) => laySection(d, k)).filter((s): s is LaidSection => !!s),
   };
 }

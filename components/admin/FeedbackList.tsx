@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useToast } from "@/components/toast";
 import type { FeedbackItem, FeedbackKind, FeedbackStatus } from "@/lib/adminFeedback";
 import { getSupabase } from "@/lib/supabase/client";
+import { confirmDialog } from "@/components/dialog";
 
 const KIND: Record<FeedbackKind, string> = { idea: "💡 Idea", bug: "🐞 Something broke", content: "📚 Roadmap or topic", other: "💬 Other" };
 const FACE = ["", "😞", "🙁", "😐", "🙂", "😍"];
@@ -143,11 +144,10 @@ function Action({ onClick, children }: { onClick: () => void; children: React.Re
 }
 
 function Remove({ onRemove }: { onRemove: () => void }) {
-  const [armed, setArmed] = useState(false);
   return (
-    <button type="button" onClick={() => { if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 4000); return; } onRemove(); }}
-      className={"rounded-lg px-2.5 py-1 text-[.8rem] font-semibold hover:bg-danger/10 " + (armed ? "text-danger" : "text-muted hover:text-danger")}>
-      {armed ? "Click again to delete" : "Delete"}
+    <button type="button" className="rounded-lg px-2.5 py-1 text-[.8rem] font-semibold text-muted hover:bg-danger/10 hover:text-danger"
+      onClick={async () => { if (await confirmDialog({ title: "Delete this feedback?", text: "It will be removed for good. This can’t be undone.", confirm: "Delete" })) onRemove(); }}>
+      Delete
     </button>
   );
 }

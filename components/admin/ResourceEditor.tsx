@@ -13,6 +13,7 @@ import { RESOURCE_COLUMNS, groupByTopic, type TopicResource } from "@/lib/resour
 import { allVideoKeys, buildRoadmap, videoSlots, type Card, type Phase, type RoadmapDef, type Tag, type VideoSlot } from "@/lib/roadmap";
 import { getSupabase } from "@/lib/supabase/client";
 import { KIND_LABEL, parseYouTube, type ResourceKind } from "@/lib/youtube";
+import { confirmDialog } from "@/components/dialog";
 
 type Filter = "all" | "missing" | "has";
 type Fields = Pick<TopicResource, "kind" | "url" | "title" | "channel" | "thumbnail" | "note">;
@@ -302,11 +303,10 @@ function ResourceItem({ r, first, last, topicKey, ops }: { r: TopicResource; fir
 }
 
 function RemoveButton({ onRemove }: { onRemove: () => void }) {
-  const [armed, setArmed] = useState(false);
   return (
-    <button type="button" className={small + (armed ? " !text-danger" : "")}
-      onClick={() => { if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 4000); return; } setArmed(false); onRemove(); }}>
-      {armed ? "Click again to remove" : "Remove"}
+    <button type="button" className={small}
+      onClick={async () => { if (await confirmDialog({ title: "Remove this resource?", text: "It will be taken off this topic. This can’t be undone.", confirm: "Remove" })) onRemove(); }}>
+      Remove
     </button>
   );
 }

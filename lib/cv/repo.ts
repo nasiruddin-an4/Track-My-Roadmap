@@ -6,19 +6,26 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AtsSuggestion, JobKeyword } from "./ats";
-import type { CvData, PageSize } from "./schema";
+import type { CvData, PageSize, TemplateId } from "./schema";
 
-export type CvSummary = { id: string; title: string; isPrimary: boolean; isShared: boolean; pageSize: PageSize; createdAt: string; updatedAt: string; name: string; label: string };
-export type CvRecord = Omit<CvSummary, "name" | "label" | "isShared"> & { templateId: string; data: unknown; hasSourceFile: boolean; shareToken: string | null };
+export type CvSummary = {
+  id: string; title: string; isPrimary: boolean; isShared: boolean; pageSize: PageSize; createdAt: string; updatedAt: string; name: string; label: string;
+  /** the design, from inside `data` (undefined: classic) */
+  template?: TemplateId;
+  /** the content, for the page previews on /cv (the API route validates it with readCvData) */
+  data?: CvData;
+};
+export type CvRecord = Omit<CvSummary, "name" | "label" | "isShared" | "template" | "data"> & { templateId: string; data: unknown; hasSourceFile: boolean; shareToken: string | null };
 
 type Row = {
   id: string; title: string; template_id?: string; page_size: string; is_primary: boolean;
   created_at: string; updated_at: string; data?: unknown; name?: string | null; label?: string | null; source_file_path?: string | null; share_token?: string | null;
+  template?: string | null;
 };
 
 const FULL = "id, title, template_id, page_size, is_primary, created_at, updated_at, data, source_file_path, share_token";
-// the list only needs the name and headline from inside `data`, not the whole CV
-const LIST = "id, title, page_size, is_primary, created_at, updated_at, share_token, name:data->basics->>name, label:data->basics->>label";
+// the list shows each CV's first page, so it reads the content too (at most 20 CVs of a few kB each)
+const LIST = "id, title, page_size, is_primary, created_at, updated_at, share_token, data, name:data->basics->>name, label:data->basics->>label, template:data->>template";
 
 const pageSize = (s: string): PageSize => (s === "letter" ? "letter" : "a4");
 
@@ -37,6 +44,8 @@ export async function listCvs(sb: SupabaseClient, uid: string): Promise<CvSummar
   return ((data ?? []) as unknown as Row[]).map((r) => ({
     id: r.id, title: r.title, pageSize: pageSize(r.page_size), isPrimary: r.is_primary, isShared: !!r.share_token,
     createdAt: r.created_at, updatedAt: r.updated_at, name: r.name ?? "", label: r.label ?? "",
+    ...(r.template ? { template: r.template as TemplateId } : {}),
+    ...(r.data !== undefined ? { data: r.data as CvData } : {}),
   }));
 }
 

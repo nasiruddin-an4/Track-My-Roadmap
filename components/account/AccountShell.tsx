@@ -65,7 +65,7 @@ function Sidebar({ path }: { path: string }) {
   const isOn = (href: string) => (href === "/account" ? path === href : path.startsWith(href));
 
   return (
-    <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5 md:sticky md:top-[calc(var(--top)+24px)] md:self-start">
+    <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5 md:sticky md:top-[calc(var(--top)+24px)] md:self-start md:gap-4 md:rounded-[22px] md:border md:border-line/70 md:bg-surface/45 md:p-3">
       <Link href="/account/profile" className="hidden items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition-colors hover:border-muted md:flex">
         {status === "loading" && !profile.email ? (
           <><span className="size-10 shrink-0 animate-pulse rounded-full bg-sunk" /><span className="h-4 flex-1 animate-pulse rounded bg-sunk" /></>
@@ -88,7 +88,7 @@ function Sidebar({ path }: { path: string }) {
               <li key={n.href} className="shrink-0">
                 <Link href={n.href} aria-current={on ? "page" : undefined}
                   className={"relative flex h-10 items-center gap-3 rounded-xl px-3 text-[.95rem] font-semibold whitespace-nowrap transition-colors md:h-11 " +
-                    (on ? "bg-surface text-ink ring-1 ring-line md:ring-0" : "text-muted hover:bg-surface/60 hover:text-ink")}>
+                    (on ? "bg-surface text-ink ring-1 ring-line md:bg-route-soft md:ring-0" : "text-muted hover:bg-surface/60 hover:text-ink md:hover:bg-surface")}>
                   {on && <span className="absolute top-2 bottom-2 left-0 hidden w-[3px] rounded-full bg-route md:block" />}
                   <NavIcon className={on ? "text-route" : ""}>{n.icon}</NavIcon>
                   {n.label}
@@ -103,7 +103,7 @@ function Sidebar({ path }: { path: string }) {
       </nav>
 
       <button type="button" disabled={busy} onClick={() => { setBusy(true); signOut(); }}
-        className="hidden h-10 items-center gap-3 rounded-xl px-3 text-left text-[.92rem] font-semibold text-muted transition-colors hover:bg-surface/60 hover:text-danger disabled:opacity-60 md:flex">
+        className="hidden h-10 items-center gap-3 rounded-xl px-3 text-left text-[.92rem] font-semibold text-muted transition-colors hover:bg-surface hover:text-danger disabled:opacity-60 md:flex">
         <NavIcon><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></NavIcon>
         {busy ? "Signing out…" : "Sign out"}
       </button>

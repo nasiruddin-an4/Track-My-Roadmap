@@ -4,6 +4,7 @@ import { useDeferredValue, useState } from "react";
 import { bijoyToUnicode, looksLikeUnicodeBengali, unicodeToBijoy } from "@/lib/tools/bijoy";
 import { saveBlob } from "@/lib/tools/browser";
 import { Segmented } from "./ui";
+import { copyDialog } from "@/components/dialog";
 
 type Dir = "auto" | "b2u" | "u2b";
 const EXAMPLE_BIJOY = "Avgvi †mvbvi evsjv, Avwg †Zvgvq fv‡jvevwm|";
@@ -22,7 +23,7 @@ export function BijoyConverter() {
 
   async function copy() {
     try { await navigator.clipboard.writeText(output); }
-    catch { window.prompt("Copy the text:", output); return; }
+    catch { void copyDialog("Copy the text", output); return; }
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   }

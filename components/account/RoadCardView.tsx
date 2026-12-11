@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount, type AccountData, type RoadmapStat } from "@/components/account/AccountData";
 import { Loading, PageHead } from "@/components/account/ui";
 import { clip, downloadBlob, fileSlug, svgToPngBlob, toDataUrl } from "@/components/account/svgExport";
+import { RoadmapCoverThumb } from "@/components/roadmap/RoadmapCoverCard";
+import type { RoadmapCover } from "@/lib/roadmapCovers";
+import { NETWORKS, type Network } from "@/components/account/shareNetworks";
 import { SITE_URL } from "@/lib/site";
+import { copyDialog } from "@/components/dialog";
 
 const LOGO_SRC = "/brand/logo-on-dark-solid.png"; // 504×144: white "Track My" text; the icon's white band, lane markings and red flag are solid (not see-through) so they show on the dark card
 
@@ -20,7 +24,8 @@ export function RoadCardView() {
   const a = useAccount();
   const svg = useRef<SVGSVGElement>(null);
   const [assets, setAssets] = useState<Assets | null>(null);
-  const [caption, setCaption] = useState<string | null>(null);
+  /** each started roadmap's cover illustration as a data: URL (so the downloaded PNG includes it); null if it couldn't load */
+  const [covers, setCovers] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [canShareFiles, setCanShareFiles] = useState(false);
@@ -73,6 +78,21 @@ export function RoadCardView() {
     return () => { live = false; };
   }, [avatarUrl]);
 
+  // Roadmap covers, also as data: URLs. Roadmaps without an illustration show their logo instead.
+  const coverList = a.roadmaps.flatMap((r) => (r.cover?.image ? [[r.slug, r.cover.image] as const] : []));
+  const coverKey = coverList.map(([slug]) => slug).join(",");
+  useEffect(() => {
+    const want = coverKey ? coverKey.split(",") : [];
+    const missing = coverList.filter(([slug]) => want.includes(slug) && !(slug in covers));
+    if (!missing.length) return;
+    let live = true;
+    Promise.all(missing.map(([slug, src]) => toDataUrl(src).then((u) => [slug, u] as const, () => [slug, null] as const)))
+      .then((got) => { if (live) setCovers((m) => ({ ...m, ...Object.fromEntries(got) })); });
+    return () => { live = false; };
+    // coverKey stands for coverList
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coverKey, covers]);
+
   // Phones (and some desktop browsers) can hand the image itself to LinkedIn, WhatsApp… through the share sheet.
   useEffect(() => {
     try {
@@ -84,10 +104,12 @@ export function RoadCardView() {
 
   if (a.status === "loading") return <Loading />;
 
-  const text = caption ?? (stat ? roadmapCaption(stat) : defaultCaption(a));
+  /** the post text the share buttons use, written from your progress */
+  const text = stat ? roadmapCaption(stat) : defaultCaption(a);
   const fileName = `road-card-${fileSlug(a.profile.name)}${stat ? "-" + stat.slug : ""}.png`;
-  const choose = (k: CardKey) => { setSelected(k); setCaption(null); setNotice(null); };
-  const ready = !!assets;
+  const choose = (k: CardKey) => { setSelected(k); setNotice(null); };
+  const shown = stat ? [stat] : topOf(a);
+  const ready = !!assets && shown.every((r) => !r.cover?.image || r.slug in covers);
   const shareUrl = link?.url ?? null;
 
   async function png(): Promise<Blob> {
@@ -140,9 +162,9 @@ export function RoadCardView() {
     if (!n.prefill) {
       try {
         await navigator.clipboard.writeText(text);
-        setNotice({ tone: "ok", text: `${n.label} opened with your Road Card preview. Your caption is copied—paste it into your post.` });
+        setNotice({ tone: "ok", text: `${n.label} opened with your Road Card preview. A short post about your progress is copied, so you can paste it in.` });
       } catch {
-        setNotice({ tone: "error", text: `${n.label} opened with your Road Card preview. Paste your caption from the box below.` });
+        setNotice({ tone: "ok", text: `${n.label} opened with your Road Card preview.` });
       }
     } else {
       setNotice({ tone: "ok", text: `${n.label} opened with your Road Card link and preview.` });
@@ -152,111 +174,85 @@ export function RoadCardView() {
   async function copyLink() {
     if (!shareUrl) return;
     try { await navigator.clipboard.writeText(shareUrl); setNotice({ tone: "ok", text: "Card link copied. Paste it into a post or message to show your Road Card preview." }); }
-    catch { window.prompt("Copy your Road Card link:", shareUrl); }
+    catch { void copyDialog("Copy your Road Card link", shareUrl); }
   }
 
-  async function copyCaption() {
-    const full = `${text}\n${shareUrl ?? SITE_URL}`;
-    try { await navigator.clipboard.writeText(full); setNotice({ tone: "ok", text: "Caption and card link copied." }); }
-    catch { window.prompt("Copy your caption:", full); }
-  }
+  const busyOrNoLink = !shareUrl || !!busy;
 
   return (
     <>
-      <PageHead title="Road Card" lead="Your learning journey, ready to share. Post the link for a rich social preview, or download the image for your portfolio." />
+      <PageHead title="Road Card" lead="Your learning journey as a card. Share the link for a rich preview on social sites, or download the image for your portfolio." />
 
       <CardPicker a={a} selected={current} onChoose={choose} />
 
-      <section aria-label="Road Card preview" className="overflow-hidden rounded-[24px] border border-line bg-surface p-2 shadow-[var(--shadow)] sm:p-3">
-        <div className="overflow-hidden rounded-[17px] bg-[#0B1222]">
-          {stat
-            ? <RoadmapCardSvg a={a} s={stat} assets={assets} ref={svg} />
-            : <RoadCardSvg a={a} assets={assets} ref={svg} />}
-        </div>
-      </section>
-      <div className="mt-3 mb-8 flex flex-wrap items-center justify-between gap-2 text-[.84rem] text-muted">
-        <span>Live preview · updates as your progress changes</span>
-        <span>1200 × 630 · ready for social sharing</span>
-      </div>
-
-      <section aria-labelledby="shareH" className="grid gap-6 rounded-[24px] border border-line bg-surface p-5 sm:p-7">
-        <div className="grid gap-2">
-          <span className="font-mono text-[.72rem] font-semibold tracking-[.14em] text-route uppercase">Share your progress</span>
-          <h2 id="shareH" className="m-0 font-display text-[1.45rem] font-bold tracking-[-.025em]">Let your progress speak</h2>
-          <p className="m-0 max-w-[62ch] text-[.9rem] leading-relaxed text-muted">
-            Share the card link to show your image preview automatically. No image attachment needed.
-          </p>
+      {/* the card, with the ways to share it right underneath */}
+      <section aria-label="Road Card" className="overflow-hidden rounded-[24px] border border-line bg-surface">
+        <div className="p-2 sm:p-3">
+          <div className="overflow-hidden rounded-[16px] bg-[#0B1222]">
+            {stat
+              ? <RoadmapCardSvg a={a} s={stat} assets={assets} covers={covers} ref={svg} />
+              : <RoadCardSvg a={a} assets={assets} covers={covers} ref={svg} />}
+          </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-bg px-3.5 py-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-route-soft text-route"><LinkIcon /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[.72rem] font-semibold text-muted">YOUR SHARE LINK</span>
-              <span className="block truncate font-mono text-[.78rem] text-ink">
-                {shareUrl ?? (link ? link.error ?? "Sharing links aren’t available right now." : "Creating your share link…")}
-              </span>
+        <div className="grid gap-3 border-t border-line p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-line bg-bg py-1.5 pr-1.5 pl-3">
+            <span className="text-route" aria-hidden="true"><LinkIcon /></span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[.8rem] text-ink" title={shareUrl ?? undefined}>
+              {shareUrl ?? <span className="text-muted">{link ? link.error ?? "Sharing links aren’t available right now." : "Creating your share link…"}</span>}
             </span>
-            <button type="button" onClick={copyLink} disabled={!shareUrl} aria-label="Copy Road Card link"
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface hover:text-ink disabled:opacity-50">
-              <CopyIcon />
+            <button type="button" onClick={copyLink} disabled={!shareUrl}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[.85rem] font-semibold text-muted transition hover:bg-surface hover:text-ink disabled:opacity-50">
+              <CopyIcon /> Copy
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={shareLink} disabled={!shareUrl || !!busy}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-route px-4 text-[.92rem] font-semibold text-route-ink transition hover:brightness-110 disabled:opacity-60 sm:flex-none">
+            <button type="button" onClick={shareLink} disabled={busyOrNoLink}
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-route px-5 text-[.92rem] font-semibold whitespace-nowrap text-route-ink transition hover:brightness-110 disabled:opacity-60 sm:flex-none">
               <ShareIcon /> {busy === "link" ? "Opening…" : "Share link"}
             </button>
             {canShareFiles && (
               <button type="button" onClick={nativeShare} disabled={!ready || !!busy} aria-label="Share Road Card image"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line px-4 text-[.9rem] font-semibold transition hover:border-muted disabled:opacity-60">
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 text-[.9rem] font-semibold whitespace-nowrap transition hover:border-muted disabled:opacity-60">
                 {busy === "share" ? "Preparing…" : "Share image"}
               </button>
             )}
             <button type="button" onClick={download} disabled={!ready || !!busy}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line px-4 text-[.9rem] font-semibold transition hover:border-muted disabled:opacity-60">
-              <DownloadIcon /> {busy === "download" ? "Preparing…" : "PNG"}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 text-[.9rem] font-semibold whitespace-nowrap transition hover:border-muted disabled:opacity-60">
+              <DownloadIcon /> {busy === "download" ? "Preparing…" : "Download PNG"}
             </button>
           </div>
+          {notice && (
+            <p role="status" className={"m-0 rounded-xl border px-3.5 py-2.5 text-[.88rem] lg:col-span-2 " +
+              (notice.tone === "ok" ? "border-done/30 bg-done-soft text-done" : "border-danger/40 bg-danger/10 text-danger")}>
+              {notice.text}
+            </p>
+          )}
         </div>
+      </section>
+      <p className="m-0 mt-2.5 flex flex-wrap justify-between gap-x-4 gap-y-1 px-1 text-[.8rem] text-muted">
+        <span>Live preview · updates as your progress changes</span>
+        <span>1200 × 630 · the size social sites use</span>
+      </p>
 
-        <div className="grid gap-3 border-t border-line pt-5">
-          <div>
-            <h3 className="m-0 text-[.92rem] font-bold">Share directly to</h3>
-            <p className="m-0 mt-1 text-[.8rem] text-muted">Your Road Card link creates the rich preview in the post.</p>
-          </div>
-          <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-5">
-            {NETWORKS.map((n) => (
-              <li key={n.id}>
-                <button type="button" onClick={() => shareTo(n)} disabled={!shareUrl || !!busy}
-                  className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-bg px-3 text-[.9rem] font-semibold transition hover:border-muted hover:bg-sunk disabled:opacity-60">
-                  <span className="grid size-7 place-items-center rounded-lg text-white" style={{ background: n.color }}>{n.icon}</span>
-                  {n.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {notice && (
-          <p role="status" className={"m-0 rounded-xl border px-3.5 py-2.5 text-[.9rem] " +
-            (notice.tone === "ok" ? "border-done/30 bg-done-soft text-done" : "border-danger/40 bg-danger/10 text-danger")}>
-            {notice.text}
+      <section aria-labelledby="netH" className="mt-8 grid gap-4 rounded-[22px] border border-line bg-surface p-5 sm:p-6">
+        <div className="grid gap-1">
+          <h2 id="netH" className="m-0 font-display text-[1.15rem] font-bold tracking-[-.015em]">Post it</h2>
+          <p className="m-0 text-[.86rem] leading-relaxed text-muted">
+            Opens the site with your card link, which shows the card as the post’s preview. The link is a snapshot of today’s progress, so share again later for an updated card.
           </p>
-        )}
-
-        <label className="grid gap-2 border-t border-line pt-5">
-          <span className="flex items-center justify-between gap-3 text-[.9rem] font-semibold">
-            Post caption
-            <span className="flex gap-3 text-[.85rem] font-semibold">
-              {caption !== null && <button type="button" onClick={() => setCaption(null)} className="text-muted hover:text-ink">Reset</button>}
-              <button type="button" onClick={copyCaption} className="text-route hover:underline">Copy caption + link</button>
-            </span>
-          </span>
-          <textarea value={text} onChange={(e) => setCaption(e.target.value)} rows={3}
-            className="w-full resize-y rounded-xl border border-line bg-bg px-3.5 py-3 text-[.95rem] leading-relaxed text-ink outline-none focus:border-route" />
-          <span className="text-[.8rem] leading-relaxed text-muted">The link is a snapshot of your current progress. Share again after progress changes to create an updated card.</span>
-        </label>
+        </div>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {NETWORKS.map((n) => (
+            <li key={n.id}>
+              <button type="button" onClick={() => shareTo(n)} disabled={busyOrNoLink}
+                className="inline-flex h-11 items-center gap-2.5 rounded-full border border-line bg-bg py-1 pr-4 pl-1.5 text-[.9rem] font-semibold transition hover:border-muted disabled:opacity-60">
+                <span className="grid size-8 place-items-center rounded-full text-white" style={{ background: n.color }}>{n.icon}</span>
+                {n.label}
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );
@@ -282,7 +278,7 @@ function roadmapCaption(s: RoadmapStat): string {
 /* ---------- card picker ---------- */
 
 function CardPicker({ a, selected, onChoose }: { a: AccountData; selected: CardKey; onChoose: (k: CardKey) => void }) {
-  const items = [{ key: "overall", title: "All roadmaps" }, ...a.roadmaps.map((r) => ({ key: r.slug, title: r.title }))];
+  const items = [{ key: "overall", title: "All roadmaps", s: undefined as RoadmapStat | undefined }, ...a.roadmaps.map((r) => ({ key: r.slug, title: r.title, s: r }))];
   return (
     <div className="mb-4">
       <p className="m-0 mb-2 text-[.84rem] font-semibold text-muted">Choose a card</p>
@@ -293,10 +289,14 @@ function CardPicker({ a, selected, onChoose }: { a: AccountData; selected: CardK
           return (
             <li key={it.key} className="shrink-0">
               <button type="button" role="tab" aria-selected={on} onClick={() => onChoose(it.key)}
-                className={"inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-[.92rem] font-semibold whitespace-nowrap transition-colors " +
+                style={it.s?.cover ? ({ "--tint": it.s.cover.tint } as React.CSSProperties) : undefined}
+                className={"inline-flex h-11 items-center gap-2.5 rounded-xl border py-1 pr-4 pl-1.5 text-[.92rem] font-semibold whitespace-nowrap transition-colors " +
                   (on ? "border-route bg-route-soft/60 text-ink" : "border-line bg-surface text-muted hover:border-muted hover:text-ink")}>
-                {it.key === "overall" && <span aria-hidden="true" className={on ? "text-route" : ""}>★</span>}
+                <span aria-hidden="true" className={"relative grid size-8 flex-none place-items-center overflow-hidden rounded-lg " + (it.s ? "bg-[#111a30]" : on ? "bg-route text-route-ink" : "bg-sunk")}>
+                  {it.s?.cover ? <RoadmapCoverThumb cover={it.s.cover} size={32} /> : "★"}
+                </span>
                 {it.title}
+                {it.s && <span className="font-mono text-[.74rem] font-medium text-muted">{it.s.pct}%</span>}
               </button>
             </li>
           );
@@ -306,41 +306,6 @@ function CardPicker({ a, selected, onChoose }: { a: AccountData; selected: CardK
     </div>
   );
 }
-
-/* ---------- networks ---------- */
-
-/** `prefill`: the network fills in the caption itself (Facebook doesn't allow that). */
-type Network = { id: string; label: string; color: string; icon: React.ReactNode; prefill: boolean; url: (text: string, link: string) => string };
-const enc = encodeURIComponent;
-const glyph = (d: string) => <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>;
-
-const NETWORKS: Network[] = [
-  {
-    id: "linkedin", label: "LinkedIn", color: "#0A66C2", prefill: false,
-    url: (_t, l) => `https://www.linkedin.com/sharing/share-offsite/?url=${enc(l)}`,
-    icon: glyph("M6.9 8.6H3.4V20h3.5V8.6ZM5.2 3a2 2 0 1 0 0 4.1A2 2 0 0 0 5.2 3Zm14.9 10c0-3-1.6-4.7-4.2-4.7-1.7 0-2.6.9-3.1 1.6V8.6H9.4V20h3.4v-5.8c0-1.5.3-3 2.2-3 1.8 0 1.8 1.7 1.8 3.1V20h3.4v-7Z"),
-  },
-  {
-    id: "x", label: "X", color: "#000000", prefill: true,
-    url: (t, l) => `https://x.com/intent/post?text=${enc(t)}&url=${enc(l)}`,
-    icon: glyph("M17.8 3h3.1l-6.8 7.7 8 10.3h-6.2l-4.9-6.3L5.4 21H2.3l7.2-8.3L1.9 3h6.4l4.4 5.8L17.8 3Zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5Z"),
-  },
-  {
-    id: "facebook", label: "Facebook", color: "#1877F2", prefill: false,
-    url: (_t, l) => `https://www.facebook.com/sharer/sharer.php?u=${enc(l)}`,
-    icon: glyph("M13.5 21v-7.5h2.6l.4-3.1h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.2c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.3H7.8v3.1h2.6V21h3.1Z"),
-  },
-  {
-    id: "whatsapp", label: "WhatsApp", color: "#25D366", prefill: true,
-    url: (t, l) => `https://wa.me/?text=${enc(`${t}\n${l}`)}`,
-    icon: glyph("M12 2.2a9.7 9.7 0 0 0-8.4 14.6L2.2 21.8l5.1-1.3A9.7 9.7 0 1 0 12 2.2Zm0 17.7a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 19.9Zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8 1c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.5-.3Z"),
-  },
-  {
-    id: "telegram", label: "Telegram", color: "#229ED9", prefill: true,
-    url: (t, l) => `https://t.me/share/url?url=${enc(l)}&text=${enc(t)}`,
-    icon: glyph("M21.4 4.2 2.9 11.3c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.5c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.5c.3-1.3-.5-1.8-1.4-1.5ZM9 14l9.3-5.9c.5-.3.8-.1.5.2l-7.6 6.9-.3 3.2L9 14Z"),
-  },
-];
 
 function ShareIcon() {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg>;
@@ -357,9 +322,45 @@ function CopyIcon() {
 
 /* ---------- the card ---------- */
 
-function RoadCardSvg({ a, assets, ref }: { a: AccountData; assets: Assets | null; ref: React.Ref<SVGSVGElement> }) {
+/** The roadmaps the overall card lists: the three furthest along. */
+function topOf(a: AccountData): RoadmapStat[] {
+  return [...a.inProgress, ...a.completed].sort((x, y) => y.pct - x.pct || y.updatedAt - x.updatedAt).slice(0, 3);
+}
+
+/**
+ * A roadmap's cover inside a card: its illustration, else its logo (or first letter) on a wash of its colour.
+ * Keep in step with CoverBox in app/card/[token]/image.
+ */
+function SvgCover({ id, x, y, w, h, r, s, src }: { id: string; x: number; y: number; w: number; h: number; r: number; s: RoadmapStat; src?: string | null }) {
+  const cover: RoadmapCover | undefined = s.cover;
+  const tint = `rgb(${(cover?.tint ?? "124 149 255").split(" ").join(",")})`;
+  const mark = Math.round(Math.min(w, h) * 0.42);
+  return (
+    <g>
+      <defs>
+        <clipPath id={`${id}-clip`}><rect x={x} y={y} width={w} height={h} rx={r} /></clipPath>
+        <linearGradient id={`${id}-wash`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={tint} stopOpacity=".9" /><stop offset="1" stopColor="#0B1226" />
+        </linearGradient>
+      </defs>
+      {src ? (
+        <image href={src} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id}-clip)`} />
+      ) : (
+        <g clipPath={`url(#${id}-clip)`}>
+          <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-wash)`} />
+          {cover?.logo
+            ? <svg x={x + (w - mark) / 2} y={y + (h - mark) / 2} width={mark} height={mark} viewBox="0 0 24 24"><path d={cover.logo.path} fill="#fff" fillOpacity=".92" /></svg>
+            : <text x={x + w / 2} y={y + h / 2 + mark * 0.35} fill="#fff" fontSize={mark} fontWeight="700" textAnchor="middle">{s.title.charAt(0)}</text>}
+        </g>
+      )}
+      <rect x={x + 0.5} y={y + 0.5} width={w - 1} height={h - 1} rx={r} fill="none" stroke={tint} strokeOpacity=".5" />
+    </g>
+  );
+}
+
+function RoadCardSvg({ a, assets, covers, ref }: { a: AccountData; assets: Assets | null; covers: Record<string, string | null>; ref: React.Ref<SVGSVGElement> }) {
   const W = 1200, H = 630;
-  const top = [...a.inProgress, ...a.completed].sort((x, y) => y.pct - x.pct || y.updatedAt - x.updatedAt).slice(0, 3);
+  const top = topOf(a);
   const since = a.profile.joined ? new Date(a.profile.joined).toLocaleDateString("en", { month: "short", year: "numeric" }) : "";
   const stats = [
     { n: String(a.topicsDone), l: "topics done" },
@@ -437,16 +438,30 @@ function RoadCardSvg({ a, assets, ref }: { a: AccountData; assets: Assets | null
       <text x="666" y="176" fill="#F1F5F9" fontSize="17" fontWeight="700" letterSpacing="1.5">YOUR ROADMAPS</text>
       <text x="1104" y="176" fill="#8292AA" fontSize="13" textAnchor="end">{top.length ? `${top.length} IN FOCUS` : "START YOUR JOURNEY"}</text>
       <path d="M666 194h438" stroke="#35435A" />
-      {top.length ? top.map((s, i) => {
-        const y = 235 + i * 91;
+      {/* one roadmap gets the whole panel; two or three share it (keep in step with app/card/[token]/image) */}
+      {top.length === 1 ? (() => {
+        const s = top[0], done = s.pct >= 100, color = done ? "#43D399" : "#8EA4FF";
+        return (
+          <g>
+            <SvgCover id="rc-c0" x={666} y={210} w={438} h={196} r={14} s={s} src={covers[s.slug]} />
+            <text x="666" y="444" fill="#F1F5F9" fontSize="26" fontWeight="700" letterSpacing="-.3">{clip(s.title, 24)}</text>
+            <text x="1104" y="445" fill={color} fontSize="30" fontWeight="700" textAnchor="end">{s.pct}%</text>
+            <rect x="666" y="462" width="438" height="10" rx="5" fill="#29364B" />
+            <rect x="666" y="462" width={Math.max(10, 4.38 * s.pct)} height="10" rx="5" fill={color} />
+          </g>
+        );
+      })() : top.length ? top.map((s, i) => {
+        const two = top.length === 2;
+        const y = (two ? 274 : 248) + i * (two ? 112 : 86); // spread evenly down the panel
         const color = s.pct >= 100 ? "#43D399" : "#8EA4FF";
+        const th = two ? 56 : 44, tx = 666 + th + 16, bw = 1104 - tx;
         return (
           <g key={s.slug}>
-            <circle cx="673" cy={y - 7} r="4" fill={color} />
-            <text x="689" y={y} fill="#F1F5F9" fontSize="21" fontWeight="600">{clip(s.title, 24)}</text>
-            <text x="1104" y={y} fill={color} fontSize="19" fontWeight="700" textAnchor="end">{s.pct}%</text>
-            <rect x="689" y={y + 17} width="415" height="8" rx="4" fill="#29364B" />
-            <rect x="689" y={y + 17} width={Math.max(8, 4.15 * s.pct)} height="8" rx="4" fill={color} />
+            <SvgCover id={`rc-c${i}`} x={666} y={y - (two ? 22 : 18)} w={th} h={th} r={two ? 12 : 10} s={s} src={covers[s.slug]} />
+            <text x={tx} y={y} fill="#F1F5F9" fontSize={two ? 24 : 21} fontWeight="600">{clip(s.title, 20)}</text>
+            <text x="1104" y={y} fill={color} fontSize={two ? 22 : 19} fontWeight="700" textAnchor="end">{s.pct}%</text>
+            <rect x={tx} y={y + (two ? 20 : 17)} width={bw} height={two ? 10 : 8} rx={two ? 5 : 4} fill="#29364B" />
+            <rect x={tx} y={y + (two ? 20 : 17)} width={Math.max(8, (bw / 100) * s.pct)} height={two ? 10 : 8} rx={two ? 5 : 4} fill={color} />
           </g>
         );
       }) : (
@@ -458,7 +473,7 @@ function RoadCardSvg({ a, assets, ref }: { a: AccountData; assets: Assets | null
         </>
       )}
 
-      <text x="64" y="570" fill="#7E8DA5" fontSize="17" fontWeight="600">TRACKMYROADMAP.COM</text>
+      <text x="64" y="570" fill="#7E8DA5" fontSize="18" fontWeight="600">trackmyroadmap.com</text>
       <text x={W - 64} y="570" fill="#65758D" fontSize="14" textAnchor="end" letterSpacing="1.4">SMALL STEPS. REAL PROGRESS.</text>
     </svg>
   );
@@ -466,7 +481,7 @@ function RoadCardSvg({ a, assets, ref }: { a: AccountData; assets: Assets | null
 
 /* ---------- one roadmap's card (same layout as the shared image in app/card/[token]/image) ---------- */
 
-function RoadmapCardSvg({ a, s, assets, ref }: { a: AccountData; s: RoadmapStat; assets: Assets | null; ref: React.Ref<SVGSVGElement> }) {
+function RoadmapCardSvg({ a, s, assets, covers, ref }: { a: AccountData; s: RoadmapStat; assets: Assets | null; covers: Record<string, string | null>; ref: React.Ref<SVGSVGElement> }) {
   const W = 1200, H = 630;
   const since = a.profile.joined ? new Date(a.profile.joined).toLocaleDateString("en", { month: "short", year: "numeric" }) : "";
   const finished = s.pct >= 100;
@@ -476,13 +491,12 @@ function RoadmapCardSvg({ a, s, assets, ref }: { a: AccountData; s: RoadmapStat;
   const X0 = 80, X1 = 1120, LY = 500;
   const xAt = (i: number) => (n <= 1 ? (X0 + X1) / 2 : X0 + ((X1 - X0) * i) / (n - 1));
   const curIdx = states.findIndex((x) => x !== "d");
-  const title = clip(s.title, 26);
+  const title = clip(s.title, 24);
   const pill = s.category === "Skill" ? "SKILL" : "CAREER PATH";
-  const eyebrow = finished ? "COMPLETED THE ROADMAP" : "IS LEARNING";
-  const eyebrowW = eyebrow.length * 11.6; // 14px bold, 2px letter spacing
-  const pillW = 30 + pill.length * 8.9;
+  const pillW = 30 + pill.length * 8.9; // 12px bold, 1.2px letter spacing
   const AV = { cx: 104, cy: 84, r: 40 };
-  const RC = { cx: 1016, cy: 290, r: 96 }, CIRC = 2 * Math.PI * RC.r;
+  const IMG = { x: 656, y: 146, w: 480, h: 290 }; // the roadmap's cover, right of the title
+  const pctText = `${s.pct}%`, pctW = pctText.length * 20.5, chipW = 18 + pctW + 10 + (finished ? 52 : 68) + 16;
 
   return (
     <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${s.title} Road Card for ${a.profile.name}: ${s.pct}% complete`} className="block h-auto w-full"
@@ -522,22 +536,19 @@ function RoadmapCardSvg({ a, s, assets, ref }: { a: AccountData; s: RoadmapStat;
       <text x="164" y="108" fill="#AAB8CC" fontSize="18">{since ? `Learning since ${since}` : "Learning on Track My Roadmap"}</text>
 
       {/* roadmap */}
-      <text x="64" y="244" fill="#AAB8CC" fontSize="14" fontWeight="700" letterSpacing="2">{eyebrow}</text>
-      <rect x={64 + eyebrowW + 10} y="225" width={pillW} height="26" rx="13" fill="#17243A" stroke="#3B4B68" />
-      <circle cx={64 + eyebrowW + 24} cy="238" r="4" fill="#FF7130" />
-      <text x={64 + eyebrowW + 34} y="243" fill="#D6DEEB" fontSize="12" fontWeight="700" letterSpacing="1.2">{pill}</text>
-      <text x="64" y="306" fill="#F1F5F9" fontSize={title.length > 18 ? 48 : 58} fontWeight="700" letterSpacing="-1">{title}</text>
-      <text x="64" y="350" fill={finished ? "#43D399" : "#C5D2E2"} fontSize="21">
-        {finished ? "Every phase done ✓" : s.current ? `Now on Phase ${s.current.num} of ${n} · ${clip(s.current.title, 34)}` : ""}
+      <rect x="64" y="222" width={pillW} height="28" rx="14" fill="#17243A" stroke="#3B4B68" />
+      <circle cx="79" cy="236" r="4" fill="#FF7130" />
+      <text x="89" y="241" fill="#D6DEEB" fontSize="12" fontWeight="700" letterSpacing="1.2">{pill}</text>
+      <text x="64" y="312" fill="#F1F5F9" fontSize={title.length > 18 ? 40 : title.length > 14 ? 50 : 58} fontWeight="700" letterSpacing="-1">{title}</text>
+      <text x="64" y="356" fill={finished ? "#43D399" : "#C5D2E2"} fontSize="20">
+        {finished ? "Every phase done ✓" : s.current ? `Phase ${s.current.num} of ${n} · ${clip(s.current.title, 28)}` : ""}
       </text>
-      <text x="64" y="384" fill="#8292AA" fontSize="17">{`${s.done} of ${s.total} topics · ${s.phasesDone} of ${n} phases`}</text>
 
-      {/* ring */}
-      <circle cx={RC.cx} cy={RC.cy} r={RC.r} fill="#151F32" stroke="#29364B" strokeWidth="18" />
-      <circle cx={RC.cx} cy={RC.cy} r={RC.r} fill="none" stroke={accent} strokeWidth="18" strokeLinecap="round"
-        strokeDasharray={`${(CIRC * Math.max(s.pct, 1)) / 100} ${CIRC}`} transform={`rotate(-90 ${RC.cx} ${RC.cy})`} />
-      <text x={RC.cx} y={RC.cy + 14} fill={accent} fontSize="60" fontWeight="700" textAnchor="middle">{s.pct}%</text>
-      <text x={RC.cx} y={RC.cy + 44} fill="#AAB8CC" fontSize="16" textAnchor="middle">complete</text>
+      {/* the roadmap's cover, with how much is done on it */}
+      <SvgCover id="rm-cover" x={IMG.x} y={IMG.y} w={IMG.w} h={IMG.h} r={22} s={s} src={covers[s.slug]} />
+      <rect x={IMG.x + 16} y={IMG.y + IMG.h - 70} width={chipW} height="54" rx="16" fill="#0B1226" fillOpacity=".86" stroke="#FFFFFF" strokeOpacity=".14" />
+      <text x={IMG.x + 34} y={IMG.y + IMG.h - 31} fill={accent} fontSize="34" fontWeight="700">{pctText}</text>
+      <text x={IMG.x + 34 + pctW + 10} y={IMG.y + IMG.h - 34} fill="#C5D2E2" fontSize="16">{finished ? "done" : "complete"}</text>
 
       {/* one stop per phase */}
       <line x1={X0} y1={LY} x2={X1} y2={LY} stroke="#2B3A52" strokeWidth="6" strokeLinecap="round" />
@@ -550,7 +561,7 @@ function RoadmapCardSvg({ a, s, assets, ref }: { a: AccountData; s: RoadmapStat;
       <text x="64" y="538" fill="#8292AA" fontSize="14">Phase 1</text>
       <text x={W - 64} y="538" fill="#8292AA" fontSize="14" textAnchor="end">{`Phase ${n}`}</text>
 
-      <text x="64" y="582" fill="#7E8DA5" fontSize="16" fontWeight="600" letterSpacing="1">TRACKMYROADMAP.COM</text>
+      <text x="64" y="582" fill="#7E8DA5" fontSize="18" fontWeight="600">trackmyroadmap.com</text>
       <text x={W - 64} y="582" fill="#65758D" fontSize="13" textAnchor="end" letterSpacing="1.4">SMALL STEPS. REAL PROGRESS.</text>
     </svg>
   );

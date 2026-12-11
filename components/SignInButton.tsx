@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth";
 import { Google } from "@/components/icons";
 import { detectInApp, type InApp } from "@/lib/inapp";
+import { copyDialog } from "@/components/dialog";
 
 /**
  * "Continue with Google". Inside apps like Messenger, Google refuses to sign in, so the
@@ -60,7 +61,7 @@ export function SignInButton({ className = "", label = "Sign in", wideLabel, nex
   async function copy() {
     if (!help) return;
     try { await navigator.clipboard.writeText(help.pageUrl); setCopied(true); }
-    catch { window.prompt("Copy this link:", help.pageUrl); }
+    catch { void copyDialog("Copy this link", help.pageUrl); }
   }
 
   return (

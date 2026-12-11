@@ -105,11 +105,11 @@ export function BulletAssist({ cvId, bullets, position, company, onReplace }: {
   };
 
   return (
-    <div className="mt-3 grid gap-1.5">
+    <div className="mt-3 grid grid-cols-1 gap-1.5">
       <span className="text-[.8rem] font-semibold text-muted">Improve a point with AI</span>
-      <ul className="m-0 grid list-none gap-1.5 p-0">
+      <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0">
         {lines.map(({ i, text }) => (
-          <li key={i} className="grid gap-2">
+          <li key={i} className="grid grid-cols-1 gap-2">
             <div className="flex items-center gap-2 rounded-lg bg-bg px-3 py-1.5">
               <span className="min-w-0 flex-1 truncate text-[.88rem] text-muted">{text}</span>
               <button type="button" className={sparkBtn + " h-8 shrink-0"} onClick={() => run(i)} disabled={busy}

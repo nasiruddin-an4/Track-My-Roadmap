@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { timeAgo, type RoadmapStat } from "@/components/account/AccountData";
 import { Arrow } from "@/components/icons";
+import { RoadmapCoverThumb } from "@/components/roadmap/RoadmapCoverCard";
 
 export function PageHead({ title, lead, action }: { title: string; lead?: React.ReactNode; action?: React.ReactNode }) {
   return (
@@ -29,38 +30,50 @@ export function Stats({ items }: { items: { n: React.ReactNode; l: string; hint?
   );
 }
 
-export function Bar({ pct, className = "" }: { pct: number; className?: string }) {
+/** One segment per phase: green done, blue started, grey not started; the current phase is outlined. */
+export function PhaseSegs({ s }: { s: RoadmapStat }) {
   return (
-    <span className={"block h-1.5 overflow-hidden rounded-full bg-sunk " + className} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-      <i className={"block h-full rounded-full " + (pct >= 100 ? "bg-done" : "bg-route")} style={{ width: Math.max(pct, 2) + "%" }} />
-    </span>
+    <div className="flex gap-1" role="img" aria-label={`${s.phasesDone} of ${s.phaseCount} phases complete`}>
+      {[...s.phaseStates].map((st, i) => (
+        <span key={i} title={`Phase ${i + 1}: ${st === "d" ? "complete" : st === "s" ? "in progress" : "not started"}`}
+          className={"h-2 flex-1 rounded-full " + (st === "d" ? "bg-done" : st === "s" ? "bg-route" : "bg-sunk") +
+            (s.current?.num === i + 1 ? " ring-2 ring-route/40 ring-offset-2 ring-offset-surface" : "")} />
+      ))}
+    </div>
   );
 }
 
-/** One started roadmap: progress, where you are, and a way back in. */
+/** One started roadmap as a row: its cover, where you are, and a way back in. */
 export function RoadmapRow({ s }: { s: RoadmapStat }) {
   const finished = s.complete;
+  const track = `/roadmaps/${s.slug}/track`;
   return (
-    <li className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:p-5">
-      <div className="grid min-w-0 gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <Link href={`/roadmaps/${s.slug}`} className="truncate font-display text-[1.12rem] font-bold tracking-[-.01em] hover:text-route">{s.title}</Link>
-          <span className="font-mono text-[.8rem] text-muted">{s.done}/{s.total} topics · <b className={"font-medium " + (finished ? "text-done" : "text-ink")}>{s.pct}%</b></span>
+    <li style={{ "--tint": s.cover?.tint ?? "124 149 255" } as React.CSSProperties}
+      className="grid gap-4 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:p-5">
+      <div className="flex min-w-0 items-center gap-4">
+        <Link href={track} tabIndex={-1} aria-hidden="true" className="relative size-14 flex-none overflow-hidden rounded-xl bg-[#111a30] ring-1 ring-white/10">
+          {s.cover && <RoadmapCoverThumb cover={s.cover} size={56} />}
+        </Link>
+        <div className="grid min-w-0 flex-1 gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <Link href={track} className="truncate font-display text-[1.08rem] font-bold tracking-[-.01em] hover:text-route">{s.title}</Link>
+            <b className={"flex-none font-mono text-[.82rem] font-medium " + (finished ? "text-done" : "text-ink")}>{s.pct}%</b>
+          </div>
+          <PhaseSegs s={s} />
+          <p className="m-0 truncate text-[.84rem] text-muted">
+            {finished ? <span className="text-done">Completed 🎉</span>
+              : s.current ? <>Phase {s.current.num} of {s.phaseCount} · <span className="text-ink">{s.current.title}</span></> : null}
+            {s.updatedAt > 0 && <> · {timeAgo(s.updatedAt)}</>}
+          </p>
         </div>
-        <Bar pct={s.pct} />
-        <p className="m-0 text-[.86rem] text-muted">
-          {finished ? <span className="text-done">Completed 🎉</span>
-            : s.current ? <>Phase {s.current.num} of {s.phaseCount}: <span className="text-ink">{s.current.title}</span></> : null}
-          {s.updatedAt > 0 && <> · updated {timeAgo(s.updatedAt)}</>}
-        </p>
       </div>
       <div className="flex gap-2">
         <Link href={`/account/card?roadmap=${s.slug}`} title="Share this roadmap’s Road Card"
           className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line px-3 text-[.9rem] font-semibold whitespace-nowrap text-muted transition hover:border-muted hover:text-ink sm:flex-none">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg>
-          Share card
+          Share
         </Link>
-        <Link href={`/roadmaps/${s.slug}/track`}
+        <Link href={track}
           className={"inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-[.92rem] font-semibold whitespace-nowrap transition sm:flex-none " +
             (finished ? "border border-line text-ink hover:border-muted" : "bg-route text-route-ink hover:brightness-110")}>
           {finished ? "Review" : "Continue"} <Arrow size={15} />

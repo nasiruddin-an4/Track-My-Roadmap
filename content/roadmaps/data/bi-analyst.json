@@ -5,9 +5,6 @@
   "category": "Career path",
   "level": "Beginner to advanced",
   "localKey": "tmr-progress-bi-analyst",
-  "credit": {
-    "text": "Based on the BI Analyst roadmap from roadmap.sh (personal use)"
-  },
   "phases": [
     {
       "id": "p1",

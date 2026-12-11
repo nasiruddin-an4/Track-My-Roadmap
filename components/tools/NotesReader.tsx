@@ -5,6 +5,7 @@ import { useAuth } from "@/components/auth";
 import { SignInButton } from "@/components/SignInButton";
 import { encode, openImage, readBytes, saveBlob, scaleTo } from "@/lib/tools/browser";
 import { DropZone, errorText, FileRow, fileId, move, Notice, Spinner, useObjectUrls } from "./ui";
+import { copyDialog } from "@/components/dialog";
 
 type Summary = { title: string; points: string[]; terms: { term: string; meaning: string }[] };
 type Quiz = { questions: { question: string; options: string[]; answer: number; why: string }[] };
@@ -125,7 +126,7 @@ export function NotesReader({ enabled, readLimit, studyLimit }: { enabled: boole
 
   async function copy() {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800); }
-    catch { window.prompt("Copy your notes:", text); }
+    catch { void copyDialog("Copy your notes", text); }
   }
 
   const enough = text.trim().length >= 40;

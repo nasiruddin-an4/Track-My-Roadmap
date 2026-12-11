@@ -144,10 +144,10 @@ export function roadmapCardView(d: RoadmapCardData) {
 }
 
 /** Roadmap titles for a card's top list (unknown slugs are skipped). */
-export function cardRoadmaps(d: CardData): { title: string; pct: number }[] {
+export function cardRoadmaps(d: CardData): { slug: string; title: string; category: string; pct: number }[] {
   return d.m.flatMap(([slug, pct]) => {
     const rm = getRoadmap(slug);
-    return rm ? [{ title: rm.def.title, pct: Math.max(0, Math.min(100, Math.round(pct))) }] : [];
+    return rm ? [{ slug, title: rm.def.title, category: rm.def.category, pct: Math.max(0, Math.min(100, Math.round(pct))) }] : [];
   });
 }
 

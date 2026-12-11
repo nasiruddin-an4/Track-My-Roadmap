@@ -15,6 +15,7 @@ export function RoadmapAutofillPanel({ data, onApply }: { data: CvData; onApply:
   const toast = useToast();
   const [s, setS] = useState<Suggestions | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [open, setOpen] = useState(false);
   const [useLabel, setUseLabel] = useState(true);
   const [offGroups, setOffGroups] = useState<Set<string>>(new Set());
   const [offWords, setOffWords] = useState<Set<string>>(new Set()); // "<group id>|<word>"
@@ -61,14 +62,36 @@ export function RoadmapAutofillPanel({ data, onApply }: { data: CvData; onApply:
     toast(`Added ${count} ${count === 1 ? "item" : "items"} from your roadmaps`);
   };
 
+  if (!open) {
+    const n = (pending.label ? 1 : 0) + pending.skills.reduce((x, g) => x + g.keywords.length, 0) + pending.certificates.length;
+    return (
+      <section className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5 sm:px-5" aria-labelledby="autoH">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-done-soft text-done" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" />
+          </svg>
+        </span>
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <b id="autoH" className="font-display text-[1.02rem]">From your roadmaps</b>
+          <span className="text-[.84rem] text-muted">{n} {n === 1 ? "skill or certificate" : "skills and certificates"} from what you’ve learned, ready to add.</span>
+        </span>
+        <button type="button" className="h-9 shrink-0 rounded-lg border border-line px-3 text-[.86rem] font-semibold transition hover:border-muted" aria-expanded={false}
+          onClick={() => setOpen(true)}>Review</button>
+      </section>
+    );
+  }
+
   return (
-    <section className="grid gap-4 rounded-[18px] border border-route/40 bg-route-soft/60 p-5" aria-labelledby="autoH">
+    <section className="grid gap-4 rounded-2xl border border-route/40 bg-route-soft/60 p-5" aria-labelledby="autoH">
       <div className="flex items-start justify-between gap-2">
         <div className="grid min-w-0 flex-1 gap-0.5">
           <h2 id="autoH" className="m-0 font-display text-[1.1rem] font-bold">From your learning on Track My Roadmap</h2>
           <p className="m-0 text-[.88rem] text-muted">Tick what you really know. Only what you choose is added, and you can remove it later.</p>
         </div>
-        <button type="button" className="h-9 shrink-0 rounded-lg px-3 text-[.88rem] font-semibold text-muted hover:bg-sunk hover:text-ink" onClick={() => setHidden(true)}>Not now</button>
+        <span className="flex shrink-0 gap-1">
+          <button type="button" className="h-9 rounded-lg px-3 text-[.88rem] font-semibold text-muted hover:bg-sunk hover:text-ink" onClick={() => setOpen(false)}>Close</button>
+          <button type="button" className="h-9 rounded-lg px-3 text-[.88rem] font-semibold text-muted hover:bg-sunk hover:text-ink" onClick={() => setHidden(true)}>Not now</button>
+        </span>
       </div>
 
       {pending.label && (

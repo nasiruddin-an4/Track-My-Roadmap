@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cvDataSchema } from "./schema.ts";
-import { DOCX_MIME, inspectZip, looksScanned, normalizeDate, sniffKind, toCvData, type Extraction } from "./upload.ts";
+import { DOCX_MIME, foldWrappedSkills, inspectZip, looksScanned, normalizeDate, sniffKind, toCvData, type Extraction } from "./upload.ts";
 
 /** A minimal zip (stored, no compression). `claim` overrides the unzipped size written in the directory. */
 function makeZip(files: { name: string; data?: string; claim?: number }[]): Uint8Array {
@@ -108,4 +108,13 @@ test("overlong replies are cut to the CV's limits and still validate", () => {
   assert.equal(data.work.length, 20);
   assert.equal(data.work[0].highlights.length, 15);
   assert.ok(cvDataSchema.safeParse(data).success);
+});
+
+test("a wrapped line of skill tags joins the group above it", () => {
+  const g = (group: string, items: string[]) => ({ group, items });
+  assert.deepEqual(
+    foldWrappedSkills([g("DevOps", ["Linux", "Nginx"]), g("Cloudflare", []), g("SEO", ["Technical SEO"]), g("Performance", [])]),
+    [g("DevOps", ["Linux", "Nginx", "Cloudflare"]), g("SEO", ["Technical SEO", "Performance"])],
+  );
+  assert.deepEqual(foldWrappedSkills([g("Core focus", [])]), [g("Core focus", [])]);
 });

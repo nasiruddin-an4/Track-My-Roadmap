@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth";
-import { Check, Close, Dots, Loop, Search } from "@/components/icons";
+import { Check, Dots, Loop } from "@/components/icons";
 import { useToast } from "@/components/toast";
 import { buildRoadmap, cardTally, computeProgress, phaseMark, videoSlots, type Card, type Phase, type Progress, type RoadmapDef, type Row, type Tag, type Tally } from "@/lib/roadmap";
 import { YouTubeMark } from "@/components/roadmap/ResourceLink";
@@ -20,6 +20,7 @@ import type { ResourceMap, TopicResource } from "@/lib/resources";
 import { HABITS_KEY, UI_KEY, writeJSON } from "@/lib/storage";
 import { syncLabel, useCloudDoc, type SyncStatus } from "@/lib/useCloudDoc";
 import { emitLocalChange, useHash, useLocalItem } from "@/lib/useLocal";
+import { confirmDialog } from "@/components/dialog";
 
 type Doc = { done: string[]; updatedAt: number; completedAt: number | null };
 type Filter = "all" | "todo" | "done";
@@ -27,7 +28,6 @@ type Filter = "all" | "todo" | "done";
 const TAG_TEXT: Partial<Record<Tag, string>> = { opt: "Optional", adv: "Advanced" };
 const PILL: Record<string, string> = { done: "Complete", current: "You’re here", started: "In progress", upcoming: "Not started", ongoing: "Ongoing" };
 const pad = (n: number) => (n < 10 ? "0" + n : String(n));
-const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function progressDoc(slug: string) {
   return {
@@ -59,7 +59,6 @@ export function RoadmapTracker({ def, resources = NO_RESOURCES, explain = false 
   const last = rm.numbered[rm.numbered.length - 1];
 
   /* ---------- which phase is open ---------- */
-  const [query, setQuery] = useState("");
   const [watch, setWatch] = useState<WatchRequest | null>(null); // the video popup
   const [filter, setFilter] = useState<Filter>("all");
   const [navId, setNavId] = useState<string | null>(null); // the phase the visitor picked
@@ -68,7 +67,7 @@ export function RoadmapTracker({ def, resources = NO_RESOURCES, explain = false 
 
   // a new link (#phase-3) wins over an earlier pick
   useEffect(() => {
-    const onHash = () => { setNavId(null); setQuery(""); };
+    const onHash = () => setNavId(null);
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -82,22 +81,9 @@ export function RoadmapTracker({ def, resources = NO_RESOURCES, explain = false 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const select = useCallback((ph: Phase, focus = false) => {
     setNavId(ph.id);
-    setQuery("");
     try { history.replaceState(null, "", "#" + (ph.ongoing ? ph.id : "phase-" + ph.num)); } catch {}
     window.scrollTo(0, 0);
     if (focus) requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
-  }, []);
-
-  /* ---------- search ---------- */
-  const q = query.trim().toLowerCase();
-  const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = (e.target as HTMLElement).tagName || "";
-      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(t) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); searchRef.current?.focus(); }
-    };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
   }, []);
 
   /* ---------- editing ---------- */
@@ -146,139 +132,77 @@ export function RoadmapTracker({ def, resources = NO_RESOURCES, explain = false 
   };
   const reopenPhase = (ph: Phase) => edit((s) => s.delete(phaseMark(ph.id)));
 
-  const showNext = () => {
-    if (!p.next) return;
-    setFilter("all");
-    requestAnimationFrame(() => {
-      const n = p.next!;
-      const el = document.querySelector<HTMLElement>(n.pick ? `article[data-card="${n.cardId}"]` : `.row[data-k="${CSS.escape(n.key)}"]`);
-      if (!el) return;
-      el.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
-      el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
-      el.querySelector("input")?.focus({ preventScroll: true });
-    });
-  };
-
   const setOpt = (v: boolean) => { writeJSON(UI_KEY, { countOpt: v }); emitLocalChange(); };
   const reset = () => { edit((s) => s.clear()); toast("Progress cleared"); select(rm.numbered[0], true); };
 
   /* ---------- views ---------- */
-  const isNext = (key: string) => !q && view === p.current && p.next && !p.next.pick && p.next.key === key;
-  const nextCard = !q && view === p.current && p.next?.pick ? p.next.cardId : null;
+  const isNext = (key: string) => view === p.current && p.next && !p.next.pick && p.next.key === key;
+  const nextCard = view === p.current && p.next ? p.next.cardId : null; // the card holding the next topic
   const onWatch = useCallback((topic: string, list: TopicResource[]) => setWatch({ topic, list }), []);
   const cardProps = { done, countOpt, filter, isNext, nextCard, resources, onWatch, onToggle: toggle, slug: def.slug, explain };
-  // the next topic's video: its card's (when videos go on the card heading) or its own
-  const nextSlot = p.next && !p.next.pick ? videoSlots(rm.cardById[p.next.cardId])[0] : undefined;
-  const nextList = p.next && !p.next.pick ? resources[nextSlot?.whole ? nextSlot.key : p.next.key] : undefined;
-  const nextTopic = nextSlot?.whole ? rm.cardById[p.next!.cardId].title : p.next?.label ?? "";
 
-  let main: React.ReactNode;
-  let rowsShown: Row[] = [];
-  if (q) {
-    const groups = rm.phases.map((ph) => ({
-      ph,
-      hits: ph.cards.map((c) => ({ c, rows: c.title.toLowerCase().includes(q) ? c.rows : c.rows.filter((r) => r.name.toLowerCase().includes(q)) })).filter((h) => h.rows.length),
-    })).filter((g) => g.hits.length);
-    const n = groups.reduce((a, g) => a + g.hits.reduce((b, h) => b + h.rows.length, 0), 0);
-    rowsShown = groups.flatMap((g) => g.hits.flatMap((h) => h.rows));
-    main = (
-      <>
-        <header className="ph-head">
-          <span className="eyebrow">Search</span>
-          <h1 ref={titleRef} tabIndex={-1}>“{query.trim()}”</h1>
-          <p className="desc">{n ? `${n} ${n === 1 ? "topic" : "topics"} across ${groups.length} ${groups.length === 1 ? "phase" : "phases"}. Tick them off here or open the phase.` : "No topics match. Try a shorter word."}</p>
-        </header>
-        {n ? (
-          <>
-            <Toolbar filter={filter} setFilter={setFilter} rows={rowsShown} done={done} />
-            {groups.map((g) => {
-              const vis = g.hits.filter((h) => h.rows.some((r) => matches(r, done, filter)));
-              if (!vis.length) return null;
-              return (
-                <section className="rgroup" key={g.ph.id}>
-                  <div className="rg-h">
-                    <span className="eyebrow">{g.ph.ongoing ? "Ongoing" : "Phase " + pad(g.ph.num!)}</span>
-                    <button type="button" className="link" onClick={() => select(g.ph, true)}>{g.ph.title} →</button>
-                  </div>
-                  <div className="cards">{vis.map((h) => <CardView key={h.c.id} card={h.c} ph={g.ph} rows={h.rows} {...cardProps} />)}</div>
-                </section>
-              );
-            })}
-            <EmptyFilter rows={rowsShown} done={done} filter={filter} />
-          </>
-        ) : (
-          <div className="empty">Nothing found for “{query.trim()}”.<br /><button type="button" className="btn" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>Clear search</button></div>
-        )}
-      </>
-    );
-  } else {
-    const ph = view, t = p.tallies[ph.id], st = p.status(ph), cur = p.current;
-    rowsShown = ph.cards.flatMap((c) => c.rows);
-    const prev = ph.num ? rm.numbered[ph.num - 2] : undefined, nx = ph.num ? rm.numbered[ph.num] : undefined;
-    main = (
-      <>
-        <header className="ph-head">
-          <div className="ph-k">
-            <span className="eyebrow">{ph.ongoing ? "Alongside every phase" : `Phase ${pad(ph.num!)} / ${rm.numbered.length}`}</span>
-            <span className="pill" data-st={st}>{PILL[st]}</span>
+  const ph = view, t = p.tallies[ph.id], st = p.status(ph), cur = p.current;
+  const rowsShown = ph.cards.flatMap((c) => c.rows);
+  const prev = ph.num ? rm.numbered[ph.num - 2] : undefined, nx = ph.num ? rm.numbered[ph.num] : undefined;
+  const settings = <SettingsMenu countOpt={countOpt} setCountOpt={setOpt} status={status} signedIn={!!user} onReset={reset} />;
+  const main = (
+    <>
+      {/* kept short so the topics start high: title and one-line description, the phase's progress beside them */}
+      <header className="ph-head mb-4 gap-1.5">
+        <div className="ph-k">
+          <span className="eyebrow">{ph.ongoing ? "Alongside every phase" : `Phase ${pad(ph.num!)} / ${rm.numbered.length}`}</span>
+          <span className="pill" data-st={st}>{PILL[st]}</span>
+        </div>
+        <div className="grid gap-x-8 gap-y-2.5 md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
+          <div className="grid min-w-0 gap-1">
+            <h1 ref={titleRef} tabIndex={-1} className="text-[clamp(1.5rem,2.8vw,2.1rem)]">{ph.title}</h1>
+            <p className="desc text-[.95rem] leading-snug">{ph.description}</p>
           </div>
-          <h1 ref={titleRef} tabIndex={-1}>{ph.title}</h1>
-          <p className="desc">{ph.description}</p>
-          <div className="ph-prog">
+          <div className="ph-prog mt-0 max-w-none">
             <span className={"bar" + (st === "done" ? " is-done" : "")}><i style={{ width: (t.t ? (t.d / t.t) * 100 : 0) + "%" }} /></span>
             <span className="mono">{t.d} / {t.t} topics</span>
           </div>
-        </header>
-        {cur && ph !== cur && (
-          <div className="banner">
-            <p>{ph.ongoing ? "Keep these going while you work on " : p.full[ph.id] ? "Phase done. Your route continues at " : "You’re currently on "}<strong>Phase {cur.num}: {cur.title}</strong>.</p>
-            <button type="button" className="btn" onClick={() => select(cur, true)}>Go to Phase {cur.num}</button>
+        </div>
+      </header>
+      {cur && ph !== cur && (
+        <div className="banner mb-5 gap-y-2.5 px-4 py-3 [&>.btn]:min-h-9 [&>.btn]:px-3.5 [&>.btn]:text-[.88rem] max-sm:[&>.btn]:min-h-10 max-sm:[&>.btn]:w-full">
+          <p>{ph.ongoing ? "Keep these going while you work on " : p.full[ph.id] ? "Phase done. Your route continues at " : "You’re currently on "}<strong>Phase {cur.num}: {cur.title}</strong>.</p>
+          <button type="button" className="btn" onClick={() => select(cur, true)}>Go to Phase {cur.num}</button>
+        </div>
+      )}
+      <Toolbar filter={filter} setFilter={setFilter} rows={rowsShown} done={done} menu={settings} />
+      <div className="cards">{ph.cards.map((c) => <CardView key={c.id} card={c} ph={ph} rows={c.rows} {...cardProps} />)}</div>
+      <EmptyFilter rows={rowsShown} done={done} filter={filter} />
+      {/* the end of the phase, as one block: finish it, and the phases either side. When the column is wide enough
+          (a container query, so it follows the column, not the window) they sit side by side at the same height:
+          finishing on the left, back / next stacked on the right. Narrower, they stack. */}
+      {!ph.ongoing && (
+        <div className="@container mt-6">
+          <div className="grid gap-3 @2xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <PhaseFinish ph={ph} next={nx} tally={t} full={!!p.full[ph.id]} marked={!!p.marked[ph.id]}
+              onComplete={() => completePhase(ph)} onReopen={() => reopenPhase(ph)} onNext={() => nx && select(nx, true)} />
+            {(prev || nx) && (
+              <nav className={"grid gap-3" + (prev && nx ? " sm:grid-cols-2 @2xl:grid-cols-1" : "")} aria-label="Phase navigation">
+                {prev && <PhaseLink ph={prev} dir="prev" p={p} onGo={() => select(prev, true)} />}
+                {nx && <PhaseLink ph={nx} dir="next" p={p} onGo={() => select(nx, true)} />}
+              </nav>
+            )}
           </div>
-        )}
-        {ph === cur && p.next && (
-          <div className="next">
-            <div className="next-b">
-              <span className="eyebrow">Up next</span>
-              <div className="next-t"><strong>{p.next.label}</strong> <span>{p.next.ctx && rm.cardById[p.next.cardId]?.key ? "in " + p.next.ctx : ""}</span></div>
-            </div>
-            <div className="next-a">
-              {!p.next.pick && <button type="button" className="btn primary" onClick={() => toggle(p.next!.key, true)}><Check size={16} />Mark done</button>}
-              {nextList?.length ? (
-                <button type="button" className="btn" onClick={() => onWatch(nextTopic, nextList)}>
-                  <YouTubeMark size={16} />Watch<span className="vh"> the recommended video for {nextTopic}</span>
-                </button>
-              ) : null}
-              <button type="button" className="btn" onClick={showNext}>{p.next.pick ? "Choose now" : "Show in list"}</button>
-            </div>
-          </div>
-        )}
-        <Toolbar filter={filter} setFilter={setFilter} rows={rowsShown} done={done} />
-        <div className="cards">{ph.cards.map((c) => <CardView key={c.id} card={c} ph={ph} rows={c.rows} {...cardProps} />)}</div>
-        <EmptyFilter rows={rowsShown} done={done} filter={filter} />
-        {!ph.ongoing && (
-          <PhaseFinish ph={ph} next={nx} tally={t} full={!!p.full[ph.id]} marked={!!p.marked[ph.id]}
-            onComplete={() => completePhase(ph)} onReopen={() => reopenPhase(ph)} onNext={() => nx && select(nx, true)} />
-        )}
-        {!ph.ongoing && (
-          <nav className="pager" aria-label="Phase navigation">
-            {prev && <button type="button" className="pg" onClick={() => select(prev, true)}><span className="eyebrow">← Phase {prev.num}</span><span className="pg-t">{prev.title}</span></button>}
-            {nx && <button type="button" className="pg nx" onClick={() => select(nx, true)}><span className="eyebrow">Phase {nx.num} →</span><span className="pg-t">{nx.title}</span></button>}
-          </nav>
-        )}
-      </>
-    );
-  }
+        </div>
+      )}
+    </>
+  );
 
-  const stopProps = { p, view: q ? null : view, onGo: (ph: Phase) => select(ph) };
+  const stopProps = { p, view, onGo: (ph: Phase) => select(ph) };
 
   const firstName = ((user?.user_metadata?.full_name as string) || "").split(" ")[0];
 
   return (
     <>
-      <DashHeader def={def} p={p} phases={rm.numbered.length} firstName={firstName} />
+      <TrackerHead def={def} firstName={firstName} />
 
       <nav className="strip" aria-label="Phases">
-        <StripScroller viewId={q ? null : view.id}>
+        <StripScroller viewId={view.id}>
           {rm.numbered.map((ph) => <Stop key={ph.id} ph={ph} mode="strip" {...stopProps} />)}
           {rm.ongoing.length > 0 && <span className="strip-sep" aria-hidden="true" />}
           {rm.ongoing.map((ph) => <Stop key={ph.id} ph={ph} mode="strip" {...stopProps} />)}
@@ -305,23 +229,8 @@ export function RoadmapTracker({ def, resources = NO_RESOURCES, explain = false 
         </aside>
 
         <div className="content">
-          <div className="mb-5 flex items-center gap-2">
-            <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[11px] border border-line bg-surface pr-2.5 pl-3 text-muted focus-within:border-route focus-within:shadow-[0_0_0_3px_var(--route-soft)] lg:max-w-[440px]">
-              <Search />
-              <span className="vh">Search all topics in {def.title}</span>
-              <input ref={searchRef} type="search" value={query} placeholder="Search all topics" autoComplete="off"
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
-                className="h-10 min-w-0 flex-1 bg-transparent text-[.95rem] text-ink outline-none [&::-webkit-search-cancel-button]:hidden" />
-              {query ? (
-                <button type="button" aria-label="Clear search" className="grid place-items-center rounded-md p-1" onClick={() => { setQuery(""); searchRef.current?.focus(); }}><Close /></button>
-              ) : (
-                <kbd aria-hidden="true" className="hidden rounded-md border border-line bg-bg px-1.5 font-mono text-[.72rem] sm:inline">/</kbd>
-              )}
-            </label>
-            <SettingsMenu countOpt={countOpt} setCountOpt={setOpt} status={status} signedIn={!!user} onReset={reset} />
-          </div>
           <main>{main}</main>
+          <ProgressCard p={p} numbered={rm.numbered} />
         </div>
       </div>
       <VideoPlayer watch={watch} onClose={() => setWatch(null)} />
@@ -335,20 +244,22 @@ function matches(r: Row, done: Set<string>, f: Filter) {
   return f === "all" || (f === "done") === done.has(r.key);
 }
 
-function Toolbar({ filter, setFilter, rows, done }: { filter: Filter; setFilter: (f: Filter) => void; rows: Row[]; done: Set<string> }) {
+/** All / To do / Done for the phase's topics, with the roadmap settings (the "⋯" menu) on the right. */
+function Toolbar({ filter, setFilter, rows, done, menu }: { filter: Filter; setFilter: (f: Filter) => void; rows: Row[]; done: Set<string>; menu: React.ReactNode }) {
   const d = rows.filter((r) => done.has(r.key)).length;
   const cnt = { all: rows.length, todo: rows.length - d, done: d };
   const opts: [Filter, string][] = [["all", "All"], ["todo", "To do"], ["done", "Done"]];
   return (
-    <div className="toolbar">
-      <div className="filters" role="radiogroup" aria-label="Show topics">
+    <div className="toolbar flex-nowrap justify-between">
+      <div className="filters max-sm:min-w-0 max-sm:flex-1" role="radiogroup" aria-label="Show topics">
         {opts.map(([v, l]) => (
-          <label key={v}>
+          <label key={v} className="max-sm:flex-1 max-sm:justify-center">
             <input type="radio" name="f" value={v} checked={filter === v} onChange={() => setFilter(v)} />
             {l} <span className="fc">{cnt[v]}</span>
           </label>
         ))}
       </div>
+      {menu}
     </div>
   );
 }
@@ -380,8 +291,12 @@ function CardView({ card, ph, rows, done, countOpt, filter, isNext, nextCard, re
   const slot = videoSlots(card)[0];
   const whole = slot?.whole ? slot : null;
   const cardRes = whole ? resources[whole.key] : undefined;
+  const next = nextCard === card.id;
   return (
-    <article className={"card" + (complete ? " complete" : "") + (nextCard === card.id ? " is-next" : "")} data-card={card.id}>
+    // the card with the next topic in it: orange border, a light orange tint (no glow) and an "Up next" label
+    <article data-card={card.id}
+      className={"card" + (complete ? " complete" : "") + (next ? " is-next bg-[color-mix(in_srgb,var(--highlight)_6%,var(--surface))] shadow-none" : "")}>
+      {next && <span className="pill mb-2 inline-block" data-st="current">Up next</span>}
       <div className="card-h">
         <h3>{card.title}</h3>
         {pick ? <span className="tag pick">Pick one</span> : <TagChip tag={card.tag} />}
@@ -389,14 +304,16 @@ function CardView({ card, ph, rows, done, countOpt, filter, isNext, nextCard, re
         {whole && cardRes?.length ? <WatchButton topic={card.title} list={cardRes} onWatch={onWatch} /> : null}
       </div>
       <div className="cbar"><i style={{ width: (t.t ? (t.d / t.t) * 100 : 0) + "%" }} /></div>
-      <div className="rows">
+      {/* a list: hairlines between topics */}
+      <div className="rows [&>.row-w+.row-w]:border-t [&>.row-w+.row-w]:border-line/60">
         {visible.map((r) => {
           const res = whole ? undefined : resources[r.key];
           const label = (
-            <label className={"row" + (pick ? " pickrow" : "") + (isNext(r.key) ? " is-next" : "")} data-k={r.key}>
+            <label className={"row max-sm:min-h-12" + (pick ? " pickrow" : "") + (isNext(r.key) ? " is-next" : "")} data-k={r.key}>
               <input type="checkbox" checked={done.has(r.key)} onChange={(e) => onToggle(r.key, e.target.checked)} />
               <span className="cb"><Check /></span>
-              <span className="rl">{r.name}</span>
+              {/* the card says "Up next", so the next topic is only tinted, without its own label */}
+              <span className="rl after:hidden">{r.name}</span>
               <TagChip tag={r.tag} />
             </label>
           );
@@ -445,7 +362,7 @@ function PhaseFinish({ ph, next, tally, full, marked, onComplete, onReopen, onNe
   const left = tally.t - tally.d;
   if (full) {
     return (
-      <section className="finish is-done" aria-label={`Phase ${ph.num} complete`}>
+      <section className="finish is-done mt-0 @2xl:grid-cols-[auto_minmax(0,1fr)] @2xl:content-center @2xl:[&>.finish-a]:col-span-full" aria-label={`Phase ${ph.num} complete`}>
         <span className="finish-ic" aria-hidden="true"><Check size={18} /></span>
         <div className="finish-t">
           <b>Phase {ph.num} complete</b>
@@ -456,7 +373,7 @@ function PhaseFinish({ ph, next, tally, full, marked, onComplete, onReopen, onNe
             {!next && " That was the last phase: the roadmap is complete."}
           </p>
         </div>
-        <div className="finish-a">
+        <div className="finish-a max-sm:[&>.btn]:flex-1">
           {marked && left > 0 && <button type="button" className="btn ghost" onClick={onReopen}>Reopen phase</button>}
           {next && <button type="button" className="btn primary" onClick={onNext}>Go to Phase {next.num} →</button>}
         </div>
@@ -464,7 +381,7 @@ function PhaseFinish({ ph, next, tally, full, marked, onComplete, onReopen, onNe
     );
   }
   return (
-    <section className="finish" aria-label={`Finish Phase ${ph.num}`}>
+    <section className="finish mt-0 @2xl:grid-cols-1 @2xl:content-center" aria-label={`Finish Phase ${ph.num}`}>
       <div className="finish-t">
         <b>Done with this phase?</b>
         <p>
@@ -472,10 +389,38 @@ function PhaseFinish({ ph, next, tally, full, marked, onComplete, onReopen, onNe
           {" "}Only the {tally.d} topic{tally.d === 1 ? "" : "s"} you ticked count as done; the other {left} stay unticked.
         </p>
       </div>
-      <div className="finish-a">
+      <div className="finish-a max-sm:[&>.btn]:flex-1">
         <button type="button" className="btn primary" onClick={onComplete}><Check size={16} />Mark Phase {ph.num} complete</button>
       </div>
     </section>
+  );
+}
+
+/** The previous or next phase under the topics: which way, its name and how far along it is, and an arrow. */
+function PhaseLink({ ph, dir, p, onGo }: { ph: Phase; dir: "prev" | "next"; p: Progress; onGo: () => void }) {
+  const t = p.tallies[ph.id], st = p.status(ph), next = dir === "next";
+  const meta = st === "done" ? "Complete" : t.d ? `${t.d} of ${t.t} topics done` : `${t.t} topics`;
+  const arrow = (
+    <span aria-hidden="true"
+      className={"grid size-10 flex-none place-items-center rounded-full border transition-colors " +
+        (next ? "border-route/40 bg-route-soft text-route group-hover:border-route group-hover:bg-route group-hover:text-route-ink group-focus-visible:bg-route group-focus-visible:text-route-ink"
+          : "border-line bg-bg text-muted group-hover:border-muted group-hover:text-ink")}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={"transition-transform " + (next ? "group-hover:translate-x-0.5" : "group-hover:-translate-x-0.5")}>
+        <path d={next ? "M5 12h14M13 6l6 6-6 6" : "M19 12H5M11 6l-6 6 6 6"} />
+      </svg>
+    </span>
+  );
+  return (
+    <button type="button" onClick={onGo}
+      className="group flex min-w-0 items-center gap-3.5 rounded-2xl border border-line bg-surface p-3.5 text-left transition-colors hover:border-muted sm:p-4">
+      {!next && arrow}
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="eyebrow">{next ? "Next" : "Back"} · Phase {ph.num}</span>
+        <span className="line-clamp-2 font-display text-[1.05rem] leading-snug font-semibold">{ph.title}</span>
+        <span className={"font-mono text-[.72rem] " + (st === "done" ? "text-done" : "text-muted")}>{meta}</span>
+      </span>
+      {next && arrow}
+    </button>
   );
 }
 
@@ -541,83 +486,99 @@ function useTodayHabits() {
   }, [raw]);
 }
 
-/** Top of the tracker: greeting, where you are, four progress tiles and a shortcut to today's habits. */
-function DashHeader({ def, p, phases, firstName }: { def: RoadmapDef; p: Progress; phases: number; firstName: string }) {
-  const frac = p.total ? p.done / p.total : 0;
+/** Top of the tracker, kept short so the phase comes first: where you are, the greeting and a shortcut to today's habits. */
+function TrackerHead({ def, firstName }: { def: RoadmapDef; firstName: string }) {
+  return (
+    <div className="wrap pt-4 pb-1 sm:pt-6">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[.84rem] text-muted sm:text-[.88rem]">
+        <Link href="/roadmaps" className="hover:text-ink">Roadmaps</Link>
+        <span aria-hidden="true">›</span>
+        <Link href={`/roadmaps/${def.slug}`} className="truncate hover:text-ink">{def.title}</Link>
+      </nav>
+      <div className="mt-1.5 flex items-center justify-between gap-3">
+        <p className="m-0 min-w-0 font-display text-[clamp(1.35rem,2.4vw,1.8rem)] leading-tight font-bold tracking-[-.03em]">
+          {firstName ? <>Welcome back, <span className="text-highlight">{firstName}</span></> : <>{def.title} <span className="text-highlight">roadmap</span></>}
+        </p>
+        <HabitsLink />
+      </div>
+    </div>
+  );
+}
+
+/** Under the phase: a ring and a segment per phase for the whole roadmap, and the counts (topics, phases, career habits). */
+function ProgressCard({ p, numbered }: { p: Progress; numbered: Phase[] }) {
+  const pct = Math.floor((p.total ? p.done / p.total : 0) * 100);
   const cur = p.current;
-  const habits = useTodayHabits();
+  const phases = numbered.length;
   const hasHabits = p.habitsTotal > 0; // only roadmaps with "alongside every phase" tracks
   return (
-    <section aria-label="Your progress" className="wrap pt-8 pb-2">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="grid gap-1.5">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[.88rem] text-muted">
-            <Link href="/roadmaps" className="hover:text-ink">Roadmaps</Link>
-            <span aria-hidden="true">›</span>
-            <Link href={`/roadmaps/${def.slug}`} className="hover:text-ink">{def.title}</Link>
-          </nav>
-          <p className="m-0 font-display text-[clamp(1.7rem,3.4vw,2.4rem)] leading-tight font-bold tracking-[-.03em]">
-            {firstName ? <>Welcome back, <span className="text-highlight">{firstName}</span></> : <>{def.title} <span className="text-highlight">roadmap</span></>}
-          </p>
-          <p className="m-0 text-muted">
-            {cur ? <>You’re on <b className="font-semibold text-ink">Phase {cur.num} · {cur.title}</b></> : <b className="font-semibold text-ink">Every phase complete. Time to ship and apply.</b>}
-          </p>
+    <section aria-label="Your progress" className="mt-6 grid gap-4 rounded-[22px] border border-line bg-surface p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6">
+      <div className="flex min-w-0 items-center gap-4">
+        <div className="pring size-18 flex-none sm:size-20" role="img" aria-label={`${pct}% of the roadmap done`}>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle className="trk" cx="32" cy="32" r="27" fill="none" strokeWidth="6" />
+            <circle className="val" cx="32" cy="32" r="27" fill="none" strokeWidth="6" strokeLinecap="round" strokeDasharray={RC.toFixed(2)} strokeDashoffset={(RC * (1 - pct / 100)).toFixed(2)} />
+          </svg>
+          <b className="font-display text-[1.05rem] font-bold sm:text-[1.15rem]" aria-hidden="true">{pct}%</b>
         </div>
-        <Link href="/habits/track"
-          className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 transition-colors hover:border-muted sm:w-auto sm:min-w-[220px]">
-          <span className="grid size-9 place-items-center rounded-xl bg-done-soft text-done">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8.5 3v4M15.5 3v4M9 15l2 2 4-4" /></svg>
+        <div className="grid min-w-0 flex-1 gap-1">
+          <h2 className="eyebrow m-0">Overall progress</h2>
+          <b className="font-display text-[1.25rem] leading-tight font-bold tracking-[-.01em] sm:text-[1.4rem]">
+            {cur ? (pct ? `${pct}% complete` : "Just getting started") : "Roadmap complete"}
+          </b>
+          {/* the route at a glance, one segment per phase: green done, orange where you are, blue started */}
+          <span className="segs mt-1.5 lg:max-w-110" aria-hidden="true">{numbered.map((ph) => <i key={ph.id} data-st={p.status(ph)} />)}</span>
+          <span className="text-[.8rem] text-muted">
+            {cur ? <>You’re on <b className="font-semibold text-ink">Phase {cur.num}</b> of {phases}</> : "Time to ship and apply."}
           </span>
-          <span className="grid flex-1 gap-1">
-            <span className="flex items-baseline justify-between gap-3 text-[.9rem] font-semibold">
-              Today’s habits
-              {habits && <span className="font-mono text-[.78rem] font-medium text-muted">{habits.today}/{habits.total}</span>}
-            </span>
-            {habits
-              ? <span className="block h-1.5 overflow-hidden rounded-full bg-sunk"><i className="block h-full rounded-full bg-done" style={{ width: (habits.total ? (habits.today / habits.total) * 100 : 0) + "%" }} /></span>
-              : <span className="text-[.82rem] text-muted">Open the habit tracker</span>}
-          </span>
-          <span aria-hidden="true" className="text-muted transition-transform group-hover:translate-x-0.5">→</span>
-        </Link>
+        </div>
       </div>
-
-      <dl className={"mt-5 grid gap-2 sm:mt-6 sm:gap-3 " + (hasHabits ? "grid-cols-3 lg:grid-cols-4" : "grid-cols-2 lg:grid-cols-3")}>
-        <div className={"flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 sm:p-4 lg:col-span-1 " + (hasHabits ? "col-span-3" : "col-span-2")}>
-          <div className="pring !size-14 flex-none">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <circle className="trk" cx="32" cy="32" r="27" fill="none" strokeWidth="7" />
-              <circle className="val" cx="32" cy="32" r="27" fill="none" strokeWidth="7" strokeLinecap="round" strokeDasharray={RC.toFixed(2)} strokeDashoffset={(RC * (1 - frac)).toFixed(2)} />
-            </svg>
-            <b className="!text-[.75rem]">{Math.floor(frac * 100)}%</b>
-          </div>
-          <div className="grid">
-            <dt className="text-[.82rem] text-muted">Overall progress</dt>
-            <dd className="m-0 font-display text-[1.15rem] font-semibold">{Math.floor(frac * 100)}% done</dd>
-          </div>
-        </div>
-        <Tile n={`${p.done}`} of={p.total} l="topics done" />
-        <Tile n={`${p.phasesDone}`} of={phases} l="phases complete" />
-        {hasHabits && <Tile n={`${p.habitsDone}`} of={p.habitsTotal} l="career habits" />}
+      <dl className={"m-0 grid divide-x divide-line border-t border-line pt-3.5 lg:border-t-0 lg:border-l lg:pt-0 " + (hasHabits ? "grid-cols-3" : "grid-cols-2")}>
+        <Stat n={p.done} of={p.total} l="Topics done" />
+        <Stat n={p.phasesDone} of={phases} l="Phases complete" />
+        {hasHabits && <Stat n={p.habitsDone} of={p.habitsTotal} l="Career habits" />}
       </dl>
     </section>
   );
 }
 
-function Tile({ n, of, l }: { n: string; of: number; l: string }) {
+function Stat({ n, of, l }: { n: number; of: number; l: string }) {
   return (
-    <div className="grid content-center gap-1 rounded-2xl border border-line bg-surface p-3 sm:p-4">
-      <dt className="order-2 text-[.75rem] leading-snug text-muted sm:text-[.82rem]">{l}</dt>
-      <dd className="order-1 m-0 font-display text-[1.3rem] leading-none font-bold tracking-[-.02em] tabular-nums sm:text-[1.6rem]">
-        {n}<span className="text-[.85rem] font-semibold text-muted sm:text-[1rem]"> / {of}</span>
+    <div className="grid content-center justify-items-center gap-1.5 px-2 text-center lg:min-w-[132px] lg:justify-items-start lg:px-6 lg:text-left">
+      <dt className="order-2 text-[.74rem] leading-tight text-muted sm:text-[.82rem]">{l}</dt>
+      <dd className="order-1 m-0 font-display text-[1.3rem] leading-none font-bold tracking-[-.02em] tabular-nums sm:text-[1.55rem]">
+        {n}<span className="text-[.8rem] font-semibold text-muted sm:text-[.95rem]"> / {of}</span>
       </dd>
     </div>
+  );
+}
+
+/** Shortcut to the habit tracker with today's count: a small pill on phones, a card with a bar on bigger screens. */
+function HabitsLink() {
+  const habits = useTodayHabits();
+  return (
+    <Link href="/habits/track"
+      className="group flex flex-none items-center gap-2 rounded-full border border-line bg-surface py-1.5 pr-3.5 pl-1.5 transition-colors hover:border-muted sm:min-w-[220px] sm:gap-3 sm:rounded-2xl sm:px-3.5 sm:py-2">
+      <span className="grid size-8 place-items-center rounded-full bg-done-soft text-done sm:size-9 sm:rounded-xl">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8.5 3v4M15.5 3v4M9 15l2 2 4-4" /></svg>
+      </span>
+      <span className="grid flex-1 gap-1">
+        <span className="flex items-baseline justify-between gap-2 text-[.86rem] font-semibold sm:gap-3 sm:text-[.9rem]">
+          <span><span className="max-sm:hidden">Today’s habits</span><span className="sm:hidden">Habits</span></span>
+          {habits && <span className="font-mono text-[.78rem] font-medium text-muted">{habits.today}/{habits.total}</span>}
+        </span>
+        {habits
+          ? <span className="block h-1.5 overflow-hidden rounded-full bg-sunk max-sm:hidden"><i className="block h-full rounded-full bg-done" style={{ width: (habits.total ? (habits.today / habits.total) * 100 : 0) + "%" }} /></span>
+          : <span className="text-[.82rem] text-muted max-sm:hidden">Open the habit tracker</span>}
+      </span>
+      <span aria-hidden="true" className="text-muted transition-transform group-hover:translate-x-0.5 max-sm:hidden">→</span>
+    </Link>
   );
 }
 
 
 function SettingsMenu({ countOpt, setCountOpt, status, signedIn, onReset }: { countOpt: boolean; setCountOpt: (v: boolean) => void; status: SyncStatus; signedIn: boolean; onReset: () => void }) {
   const [open, setOpen] = useState(false);
-  const [armed, setArmed] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -627,17 +588,13 @@ function SettingsMenu({ countOpt, setCountOpt, status, signedIn, onReset }: { co
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("click", click); document.removeEventListener("keydown", key); };
   }, [open]);
-  useEffect(() => {
-    if (!armed) return;
-    const t = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(t);
-  }, [armed]);
 
   return (
     <div className="menu-w" ref={box}>
       <button type="button" className="ibtn !size-11" aria-expanded={open} aria-label="Roadmap settings" onClick={() => setOpen(!open)}><Dots /></button>
       {open && (
-        <div className="menu">
+        // phones: opens upwards, so it stays on screen and clear of the floating AI button
+        <div className="menu max-sm:top-auto max-sm:bottom-[calc(100%+10px)]">
           <h2>How it works</h2>
           <div className="legend">
             <div><span className="tag opt">Optional</span> Nice to have, not counted by default</div>
@@ -646,8 +603,11 @@ function SettingsMenu({ countOpt, setCountOpt, status, signedIn, onReset }: { co
           </div>
           <label className="toggle">Count optional topics<input type="checkbox" checked={countOpt} onChange={(e) => setCountOpt(e.target.checked)} /></label>
           <p className="sync-m">{signedIn && status === "saved" ? "Progress is saved to your account and follows you across devices." : syncLabel(status) + "."}</p>
-          <button type="button" className="danger" onClick={() => { if (!armed) { setArmed(true); return; } setArmed(false); setOpen(false); onReset(); }}>
-            {armed ? "Click again to erase all ticks" : "Reset progress"}
+          <button type="button" className="danger" onClick={async () => {
+            setOpen(false);
+            if (await confirmDialog({ title: "Reset your progress?", text: "This erases every tick on this roadmap. It can’t be undone.", confirm: "Reset progress", icon: "reset" })) onReset();
+          }}>
+            Reset progress
           </button>
         </div>
       )}

@@ -14,7 +14,7 @@ import { RoadmapFinder } from "@/components/home/RoadmapFinder";
 import { TryGoals, TryIt, TryItDemo } from "@/components/home/TryItDemo";
 import { Arrow } from "@/components/icons";
 import { SiteFooter } from "@/components/SiteFooter";
-import { AnimateIcon } from "@animate-ui/react/icons";
+import { AnimateIcon } from "@/components/animate-ui/AnimateIcon";
 import { ArrowRight } from "@/components/animate-ui/icons/arrow-right";
 import { Calendar } from "@/components/animate-ui/icons/calendar";
 import { Check } from "@/components/animate-ui/icons/check";
@@ -165,9 +165,8 @@ const FAQ: {
     a: (
       <>
         The Software Engineer roadmap is based on the 2026–2030 Software
-        Engineering roadmap by Ittahaduzzaman Akash on roadmap.sh. More
-        roadmaps are on the way, and soon teachers will be able to publish
-        their own.
+        Engineering roadmap by Ittahaduzzaman Akash. More roadmaps are on
+        the way, and soon teachers will be able to publish their own.
       </>
     ),
     Icon: PencilRuler,

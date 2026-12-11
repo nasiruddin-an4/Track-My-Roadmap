@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AnimateIcon } from "@animate-ui/react/icons";
+import { AnimateIcon } from "@/components/animate-ui/AnimateIcon";
 import { ArrowRight } from "@/components/animate-ui/icons/arrow-right";
 import { Route } from "@/components/animate-ui/icons/route";
 import { Star } from "@/components/animate-ui/icons/star";

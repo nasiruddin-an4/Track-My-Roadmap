@@ -4,6 +4,7 @@
  */
 // relative import, so the unit tests can run this file directly
 import { keyHash, PHASE_MARK } from "./roadmap.ts";
+import type { RoadmapCover } from "./roadmapCovers.ts";
 
 /** One roadmap as the summaries need it: hashed progress units per numbered phase (see progressUnitsByPhase). */
 export type CatalogEntry = {
@@ -13,6 +14,8 @@ export type CatalogEntry = {
   localKey: string;
   /** `id` matches the learner's "marked complete" entries (see PHASE_MARK) */
   phases: { id: string; title: string; units: string[][] }[];
+  /** the roadmap's cover picture, for the account pages (set by the account layout) */
+  cover?: RoadmapCover;
 };
 
 export type RoadmapStat = {
@@ -34,6 +37,7 @@ export type RoadmapStat = {
   updatedAt: number;
   /** when the roadmap was completed, if known (for the certificate date) */
   completedAt?: number | null;
+  cover?: RoadmapCover;
 };
 
 export function roadmapStat(c: CatalogEntry, ticked: string[], updatedAt: number): RoadmapStat {

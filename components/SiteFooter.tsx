@@ -5,7 +5,7 @@ import { TOOLS } from "@/lib/tools/registry";
 
 /*
  * Site footer: the logo, a one-line pitch and a few numbers, then link columns (the site's parts, popular roadmaps,
- * popular tools, help), then credits. `note` adds a page-specific line (e.g. a roadmap's credit).
+ * popular tools, help), then credits. `note` adds a page-specific line (e.g. "Your habits save automatically.").
  * A server component: the roadmap and tool lists stay on the server.
  */
 

@@ -40,7 +40,7 @@ async function Tracker({ params }: { params: PageProps<"/roadmaps/[slug]/track">
   return (
     <>
       <RoadmapTracker def={rm.def} resources={resources} explain={explainConfigured()} />
-      <SiteFooter note={rm.def.credit?.text} />
+      <SiteFooter />
     </>
   );
 }

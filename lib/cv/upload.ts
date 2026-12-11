@@ -113,6 +113,21 @@ const cut = (s: string | undefined, n: number) => (s ?? "").replace(/\s+/g, " ")
 const bullet = (s: string) => cut(s.replace(/^\s*(?:[•●▪◦‣\-*–—]\s*)+/, ""), 400);
 const list = <T>(a: T[] | undefined, max: number) => (a ?? []).slice(0, max);
 
+/**
+ * Skills shown as tags often wrap onto a new line, and in the file's text a wrapped line ("Cloudflare") looks just
+ * like the next group's title. A "group" that comes back with a name but no skills is such a line: its words are
+ * skills of the group above it. (A first group with no skills is kept: it has nothing to belong to.)
+ */
+export function foldWrappedSkills(groups: Extraction["skills"]): Extraction["skills"] {
+  const out: Extraction["skills"] = [];
+  for (const g of groups) {
+    const prev = out[out.length - 1];
+    if (prev && g.group.trim() && !g.items.some((i) => i.trim())) prev.items = [...prev.items, g.group.trim()];
+    else out.push({ group: g.group, items: [...g.items] });
+  }
+  return out;
+}
+
 /** The AI's reply as CV content that fits the limits in lib/cv/schema.ts. Entries with nothing useful are dropped. */
 export function toCvData(x: Extraction) {
   const email = cut(x.email, 200);
@@ -137,7 +152,7 @@ export function toCvData(x: Extraction) {
       institution: cut(e.institution, 160), studyType: cut(e.degree, 120), area: cut(e.field, 160),
       startDate: normalizeDate(e.startDate), endDate: normalizeDate(e.endDate), score: cut(e.result, 40),
     })),
-    skills: list(x.skills.filter((g) => g.items.some((i) => i.trim()) || g.group.trim()), 20).map((g) => ({
+    skills: list(foldWrappedSkills(x.skills).filter((g) => g.items.some((i) => i.trim()) || g.group.trim()), 20).map((g) => ({
       name: cut(g.group, 80),
       keywords: list([...new Set(g.items.map((i) => cut(i, 60)).filter(Boolean))], 40),
       source: "user" as const,

@@ -5,9 +5,6 @@
   "category": "Career path",
   "level": "Beginner to advanced",
   "localKey": "tmr-progress-ai-engineer",
-  "credit": {
-    "text": "Based on the AI Engineer roadmap from roadmap.sh (personal use)"
-  },
   "phases": [
     {
       "id": "p1",

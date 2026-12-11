@@ -10,7 +10,7 @@ import { Arrow } from "@/components/icons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ToolsExplorer, type ExplorerTool } from "@/components/tools/ToolsExplorer";
 import { pageMeta } from "@/lib/site";
-import { AnimateIcon } from "@animate-ui/react/icons";
+import { AnimateIcon } from "@/components/animate-ui/AnimateIcon";
 import { POPULAR_TOOLS, TOOL_GROUPS, TOOLS } from "@/lib/tools/registry";
 
 export const metadata: Metadata = {
@@ -102,7 +102,7 @@ export default function ToolsPage() {
           </div>
           <div className="grid content-start gap-3">
             {FAQ.map(({ q, a, Icon, tint }, i) => (
-              <details key={q} name="faq" open={i === 0} style={{ "--tint": tint } as React.CSSProperties}
+              <details key={q} name="tools-faq" open={i === 0} style={{ "--tint": tint } as React.CSSProperties}
                 className={"group rounded-[18px] border border-line bg-surface/40 transition-colors duration-300 hover:border-muted/40 open:border-[rgb(var(--tint)/.5)] open:bg-[rgb(var(--tint)/.05)] " + FAQ_OPENING}>
                 <AnimateIcon animateOnHover asChild>
                   <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3.5 rounded-[18px] px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--tint))] sm:gap-4 sm:px-5 [&::-webkit-details-marker]:hidden">

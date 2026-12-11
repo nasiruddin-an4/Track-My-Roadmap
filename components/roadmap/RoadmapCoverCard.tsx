@@ -131,6 +131,20 @@ function CoverScene({ cover }: { cover: RoadmapCover }) {
   );
 }
 
+/**
+ * A small square version of a roadmap's cover, for lists: the illustration if there is one, else the logo or icon on
+ * a wash of the roadmap's colour. Fills its (position: relative) box; set --tint on a parent.
+ */
+export function RoadmapCoverThumb({ cover, size }: { cover: RoadmapCover; size: number }) {
+  return cover.image
+    ? <Image src={cover.image} alt="" fill sizes={`${size * 2}px`} className="object-cover" />
+    : (
+      <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-[radial-gradient(100%_100%_at_70%_15%,rgb(var(--tint)/.8),rgb(var(--tint)/.3)_55%,#0B1226)] text-white">
+        <CoverMark cover={cover} size={Math.round(size * 0.46)} />
+      </span>
+    );
+}
+
 /** The roadmap's logo (filled brand mark) or its animated icon. */
 function CoverMark({ cover, size }: { cover: RoadmapCover; size: number }) {
   if (cover.logo) {

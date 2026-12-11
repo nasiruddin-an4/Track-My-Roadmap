@@ -9,6 +9,7 @@ import {
 } from "@/lib/tools/templates";
 import { useIsClient } from "@/lib/useLocal";
 import { DownloadIcon, errorText, inputClass, Notice, Spinner } from "./ui";
+import { copyDialog } from "@/components/dialog";
 
 // Bengali documents are shown and printed in this font; only fetched when a Bengali document is open
 const hind = Hind_Siliguri({ subsets: ["bengali", "latin"], weight: ["400", "700"], preload: false, display: "swap" });
@@ -83,7 +84,7 @@ function Editor({ slug }: { slug: string }) {
   async function copy() {
     const text = blocksToText(blocks);
     try { await navigator.clipboard.writeText(text); setCopied(true); }
-    catch { window.prompt("Copy the text:", text); }
+    catch { void copyDialog("Copy the text", text); }
   }
 
   const visible = t.fields.filter((f) => (!f.langs || f.langs.includes(lang)) && (!f.show || f.show(v)));

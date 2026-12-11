@@ -10,6 +10,7 @@ import { detectInApp, type InApp } from "@/lib/inapp";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/client";
 import { emitLocalChange, useLocalItem } from "@/lib/useLocal";
 import { safeNext } from "@/lib/safeNext";
+import { copyDialog } from "@/components/dialog";
 
 /*
  * The sign-up / log-in page. Both are the same "Continue with …" buttons (an OAuth account is created on
@@ -91,7 +92,7 @@ export function AuthPanel({ mode, next, error }: { mode: "signup" | "login"; nex
   async function copy() {
     if (!inApp) return;
     try { await navigator.clipboard.writeText(inApp.pageUrl); setCopied(true); }
-    catch { window.prompt("Copy this link:", inApp.pageUrl); }
+    catch { void copyDialog("Copy this link", inApp.pageUrl); }
   }
 
   const shown = enabled ? OPTIONS.filter((o) => enabled.includes(o.id)) : null;

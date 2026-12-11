@@ -78,12 +78,17 @@ const sectionOrder = z.array(z.enum(SECTION_KEYS)).max(SECTION_KEYS.length * 2).
   return out;
 });
 
-/** The language the CV is written in: section names, months and digits follow it. English when left out. */
-export const CV_LOCALES = ["en", "bn"] as const;
-export type CvLocale = (typeof CV_LOCALES)[number];
+/** The design a CV is drawn in (lib/cv/templates.ts). "classic" when left out. */
+export const TEMPLATE_IDS = [
+  "classic", "modern", "sidebar", "elegant", "executive",
+  "professional", "corporate", "minimal", "academic", "bold", "creative", "clean", "pro",
+] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
+// an id we no longer know (or a hand edit) falls back to "classic" instead of making the whole CV unreadable
+const template = z.enum(TEMPLATE_IDS).optional().catch(undefined);
 
 export const cvDataSchema = z.object({
-  locale: z.enum(CV_LOCALES).optional(),
+  template,
   basics,
   work: z.array(work).max(20),
   education: z.array(education).max(10),
@@ -135,6 +140,9 @@ export const cvCreateSchema = z.object({
   title: text(80).min(1).optional(),
   pageSize: z.enum(PAGE_SIZES).optional(),
   data: cvDataSchema.optional(),
+  /** without `data`: the design of the new CV, and whether to fill it with example text to replace */
+  template: z.enum(TEMPLATE_IDS).optional(),
+  example: z.boolean().optional(),
 });
 
 export const cvPatchSchema = z.object({

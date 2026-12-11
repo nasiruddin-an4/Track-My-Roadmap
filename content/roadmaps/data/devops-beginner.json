@@ -5,9 +5,6 @@
   "category": "Career path",
   "level": "Beginner",
   "localKey": "tmr-progress-devops-beginner",
-  "credit": {
-    "text": "Based on the DevOps Beginner roadmap from roadmap.sh (personal use)"
-  },
   "phases": [
     {
       "id": "p1",

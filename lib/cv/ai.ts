@@ -1,17 +1,25 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { z } from "zod";
+import Groq from "groq-sdk";
+import { z } from "zod";
 
 /*
- * Claude for the CV Builder: reading uploaded CVs, reading keywords from job descriptions, and rewriting
- * bullets and summaries. Every call returns JSON in a fixed shape (structured outputs), checked with zod.
- *   ANTHROPIC_API_KEY  the Claude API key
- *   CV_AI_MODEL        which Claude model to use (e.g. claude-opus-5-5)
+ * AI for the CV Builder: reading uploaded CVs, reading keywords from job descriptions, and rewriting bullets and
+ * summaries. Every call returns JSON in a fixed shape, checked with zod. Claude when it's set up, otherwise Groq
+ * (like the AI Tutor, lib/assistant/providers.ts):
+ *   ANTHROPIC_API_KEY + CV_AI_MODEL   Claude, and which model (e.g. claude-opus-5-5): structured outputs
+ *   GROQ_API_KEY                      Groq, model CV_GROQ_MODEL or openai/gpt-oss-120b: JSON schema output
  * Nothing the person wrote is logged.
  */
 
-export const cvAiConfigured = () => !!(process.env.ANTHROPIC_API_KEY && process.env.CV_AI_MODEL);
+export type CvAiProvider = "claude" | "groq";
+export function cvAiProvider(): CvAiProvider | null {
+  if (process.env.ANTHROPIC_API_KEY && process.env.CV_AI_MODEL) return "claude";
+  if (process.env.GROQ_API_KEY) return "groq";
+  return null;
+}
+export const cvAiConfigured = () => cvAiProvider() !== null;
 
 /** "busy": rate limited, try later. "refused": the model declined. "invalid": no usable answer after a retry. */
 export class CvAiError extends Error {
@@ -27,6 +35,7 @@ let client: Anthropic | null = null;
 export async function askStructured<S extends z.ZodType, R>(
   schema: S, system: string, user: string, accept: (out: z.infer<S>) => R | null, maxTokens = 16000,
 ): Promise<R> {
+  if (cvAiProvider() === "groq") return askGroq(schema, system, user, accept, maxTokens);
   client ??= new Anthropic({ maxRetries: 1, timeout: 90_000 });
   for (let attempt = 0; attempt < 2; attempt++) {
     let res;
@@ -48,6 +57,45 @@ export async function askStructured<S extends z.ZodType, R>(
     if (res.stop_reason === "refusal") throw new CvAiError("refused");
     if (res.stop_reason === "max_tokens" || !res.parsed_output) continue;
     const ok = accept(res.parsed_output as z.infer<S>);
+    if (ok !== null) return ok;
+  }
+  throw new CvAiError("invalid");
+}
+
+let groq: Groq | null = null;
+
+async function askGroq<S extends z.ZodType, R>(
+  schema: S, system: string, user: string, accept: (out: z.infer<S>) => R | null, maxTokens: number,
+): Promise<R> {
+  groq ??= new Groq({ maxRetries: 1, timeout: 90_000 });
+  const jsonSchema = z.toJSONSchema(schema) as Record<string, unknown>;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let text: string | null | undefined;
+    try {
+      const res = await groq.chat.completions.create({
+        model: process.env.CV_GROQ_MODEL || "openai/gpt-oss-120b",
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        response_format: { type: "json_schema", json_schema: { name: "answer", schema: jsonSchema } },
+        reasoning_effort: "low",
+        include_reasoning: false,
+        temperature: 0,
+        // Groq's free tier counts the room asked for against a small per-minute budget, so ask for no more than a CV needs
+        max_completion_tokens: Math.min(maxTokens, 6000),
+      });
+      text = res.choices[0]?.message?.content;
+    } catch (e) {
+      // 429: too many requests; 413: bigger than the per-minute budget allows
+      if (e instanceof Groq.RateLimitError || (e instanceof Groq.APIError && e.status === 413)) throw new CvAiError("busy");
+      // 400 json_validate_failed: the answer didn't fit the shape; one more try
+      if (e instanceof Groq.BadRequestError) continue;
+      throw e;
+    }
+    if (!text) continue;
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); } catch { continue; }
+    const r = schema.safeParse(parsed);
+    if (!r.success) continue;
+    const ok = accept(r.data as z.infer<S>);
     if (ok !== null) return ok;
   }
   throw new CvAiError("invalid");

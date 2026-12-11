@@ -5,9 +5,6 @@
   "category": "Skill",
   "level": "Beginner to advanced",
   "localKey": "tmr-progress-golang",
-  "credit": {
-    "text": "Based on the Go roadmap from roadmap.sh (personal use)"
-  },
   "phases": [
     {
       "id": "p1",
