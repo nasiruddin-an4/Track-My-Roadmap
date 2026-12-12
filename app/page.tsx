@@ -39,14 +39,34 @@ import { topicCount } from "@/lib/roadmap";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getTool, TOOLS } from "@/lib/tools/registry";
 
-const WEBSITE_SCHEMA = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: SITE_NAME,
-  url: `${SITE_URL}/`,
-  description:
-    "Free tech career roadmaps, topic-by-topic progress tracking, and daily habit tools.",
-};
+const WEBSITE_SCHEMA = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    description:
+      "Free tech career roadmaps, topic-by-topic progress tracking, and daily habit tools.",
+  },
+  {
+    // add the site's social profiles to `sameAs` once they exist (Facebook page, LinkedIn, YouTube)
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    logo: `${SITE_URL}/brand/icon-560.png`,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: SITE_NAME,
+    url: `${SITE_URL}/`,
+    applicationCategory: "EducationalApplication",
+    operatingSystem: "Web",
+    description: "Free tech career roadmaps with topic-by-topic progress tracking, a daily habit tracker, certificates and an AI tutor.",
+    offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+  },
+];
 
 /* The playable demo uses the first topics of the Software Engineer roadmap (with a fallback if it moves). */
 const DEMO_SLUG = "software-engineer";
@@ -123,6 +143,8 @@ const FINAL_POINTS = ["Free to use", "Sign in with Google", "Works on any phone"
 const FAQ: {
   q: string;
   a: React.ReactNode;
+  /** the answer as plain text, for the FAQ structured data, when `a` has links or markup */
+  plain?: string;
   /** an animated icon; it plays when the question is hovered */
   Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
   tint: string;
@@ -151,6 +173,7 @@ const FAQ: {
         and it will suggest one.
       </>
     ),
+    plain: "Start with the Software Engineer or Frontend Developer roadmap. Both begin from zero. Not sure which suits you? Ask the AI Tutor and it will suggest one.",
     Icon: Compass,
     tint: "67 211 153",
   },
@@ -169,6 +192,7 @@ const FAQ: {
         the way, and soon teachers will be able to publish their own.
       </>
     ),
+    plain: "The Software Engineer roadmap is based on the 2026–2030 Software Engineering roadmap by Ittahaduzzaman Akash. More roadmaps are on the way, and soon teachers will be able to publish their own.",
     Icon: PencilRuler,
     tint: "242 164 98",
   },
@@ -179,6 +203,17 @@ const FAQ: {
     tint: "124 149 255",
   },
 ];
+
+/* The same questions as structured data, so search and AI answers can quote them. */
+const FAQ_SCHEMA = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQ.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: typeof f.a === "string" ? f.a : f.plain ?? "" },
+  })),
+};
 
 /*
  * An FAQ answer slides open (and fades in) where the browser can animate a <details> opening; elsewhere it just
@@ -193,7 +228,7 @@ export default function Home() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(WEBSITE_SCHEMA).replace(/</g, "\\u003c"),
+          __html: JSON.stringify([...WEBSITE_SCHEMA, FAQ_SCHEMA]).replace(/</g, "\\u003c"),
         }}
       />
       <LegacyRedirect />
@@ -206,7 +241,7 @@ export default function Home() {
             <h1 className="m-0 font-display text-[clamp(2.5rem,5.2vw,4.1rem)] leading-[1.06] font-bold tracking-[-.035em]">
               <span className="block text-balance xl:whitespace-nowrap">
                 Know what to learn next.
-              </span>
+              </span>{" "}
               <span className="block text-balance text-highlight xl:whitespace-nowrap">
                 Show up every day.
               </span>

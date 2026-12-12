@@ -16,7 +16,7 @@ import { POPULAR_TOOLS, TOOL_GROUPS, TOOLS } from "@/lib/tools/registry";
 export const metadata: Metadata = {
   ...pageMeta(
     "Free Online Tools: Photo Resizer, PDF Tools, Letters and Bijoy to Unicode",
-    "Free tools for everyday paperwork in Bangladesh: resize photos and signatures for job and admission forms, compress images to 100 KB, merge, split and compress PDFs, write applications and cover letters, and convert Bijoy to Unicode. No sign-up, and files stay on your device.",
+    "Free tools for Bangladesh paperwork: resize photos and signatures, compress images, merge PDFs, write applications and convert Bijoy to Unicode. No sign-up.",
     "/tools",
   ),
   keywords: ["free online tools", "photo resizer", "signature resizer", "compress image to 100kb", "merge pdf", "compress pdf", "leave application", "cover letter", "bijoy to unicode", "ছবি রিসাইজ", "পিডিএফ টুল", "বিজয় থেকে ইউনিকোড"],

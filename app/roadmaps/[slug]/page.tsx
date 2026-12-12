@@ -8,6 +8,7 @@ import { ChartColumnIncreasing } from "@/components/animate-ui/icons/chart-colum
 import { Layers } from "@/components/animate-ui/icons/layers";
 import { Check, Loop } from "@/components/icons";
 import { PhaseIndex } from "@/components/roadmap/PhaseIndex";
+import { RoadmapFaq, faqSchema, roadmapFaqs } from "@/components/roadmap/RoadmapFaq";
 import { PhaseLinkRedirect } from "@/components/roadmap/PhaseLinkRedirect";
 import { RoadmapCoverArt, RoadmapCoverCard, type CoverCardRoadmap } from "@/components/roadmap/RoadmapCoverCard";
 import { StartButton } from "@/components/roadmap/StartButton";
@@ -15,7 +16,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { FEATURED_ROADMAP_SLUGS, ROADMAPS } from "@/content/roadmaps";
 import { getRoadmap } from "@/content/roadmaps";
 import { relatedRoadmaps } from "@/content/roadmaps/groups";
-import { pageMeta } from "@/lib/site";
+import { SITE_NAME, SITE_URL, pageMeta } from "@/lib/site";
 import { computeProgress, levelLabel, phaseHighlights, progressUnits, topicCount, type Phase } from "@/lib/roadmap";
 import { roadmapCover, type RoadmapCover } from "@/lib/roadmapCovers";
 
@@ -86,8 +87,40 @@ async function RoadmapOverview({ params }: { params: PageProps<"/roadmaps/[slug]
     }] : [];
   });
 
+  const faqs = roadmapFaqs(rm, heroName, topics);
+  // structured data: the roadmap as a free course, where it sits in the site, and its questions
+  const url = `${SITE_URL}/roadmaps/${def.slug}`;
+  const schema = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Course",
+      name: `${heroName} Roadmap${def.years ? ` ${def.years}` : ""}`,
+      description: def.tagline,
+      url,
+      inLanguage: "en",
+      isAccessibleForFree: true,
+      educationalLevel: levelLabel(def.level),
+      numberOfLessons: topics,
+      syllabusSections: rm.numbered.map((ph) => ({ "@type": "Syllabus", name: ph.title })),
+      provider: { "@type": "Organization", name: SITE_NAME, url: `${SITE_URL}/` },
+      offers: { "@type": "Offer", price: 0, priceCurrency: "USD", category: "Free" },
+      hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: `${rm.numbered.length} phases, ${topics} topics` },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: "Roadmaps", item: `${SITE_URL}/roadmaps` },
+        { "@type": "ListItem", position: 3, name: def.title, item: url },
+      ],
+    },
+    faqSchema(faqs),
+  ];
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
       <PhaseLinkRedirect slug={def.slug} />
 
       {/* everything on the page takes the roadmap's own colour, as its card does */}
@@ -116,7 +149,9 @@ async function RoadmapOverview({ params }: { params: PageProps<"/roadmaps/[slug]
                   }
                 >
                   {/* two lines: the name, then "roadmap" */}
-                  <span className="block">{heroName}</span>
+                  {/* the space keeps the heading's text "Frontend Developer roadmap" (search engines and screen
+                      readers ignore the line break the block spans make) */}
+                  <span className="block">{heroName}</span>{" "}
                   <span className="block text-highlight">roadmap</span>
                 </h1>
                 <p className="m-0 max-w-[54ch] text-[clamp(1.08rem,1.6vw,1.25rem)] leading-relaxed text-muted">{def.tagline}</p>
@@ -241,6 +276,8 @@ async function RoadmapOverview({ params }: { params: PageProps<"/roadmaps/[slug]
           </section>
         </div>
       </div>
+
+      <RoadmapFaq faqs={faqs} name={heroName} />
 
       {/* more from the same group, as the same cards as the roadmaps page */}
       {related && relatedCards.length > 0 && (
