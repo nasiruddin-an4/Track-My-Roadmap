@@ -6,12 +6,13 @@ import { AuthProvider } from "@/components/auth";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ToastProvider } from "@/components/toast";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL, ogImage } from "@/lib/site";
 import "./globals.css";
 
 const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["500"] });
 
+const HOME_IMAGE = ogImage("/", "Track My Roadmap: career roadmaps and a daily habit tracker");
 const HOME_TITLE = "Track My Roadmap — Free Tech Career Roadmaps & Habit Tracker";
 const DESCRIPTION =
   "Track My Roadmap offers free tech career roadmaps, topic-by-topic progress tracking, and a habit tracker to help you learn what’s next and stay on course.";
@@ -44,9 +45,9 @@ export const metadata: Metadata = {
     title: HOME_TITLE,
     description: DESCRIPTION,
     url: "/",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Track My Roadmap: career roadmaps and a daily habit tracker" }],
+    images: [HOME_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: HOME_TITLE, description: DESCRIPTION, images: ["/og-image.png"] },
+  twitter: { card: "summary_large_image", title: HOME_TITLE, description: DESCRIPTION, images: [HOME_IMAGE.url] },
 };
 
 export const viewport: Viewport = { themeColor: "#FFFFFF", viewportFit: "cover" };

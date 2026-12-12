@@ -5,15 +5,15 @@
 export type RoadmapGroup = { title: string; slugs: string[] };
 
 export const CAREER_GROUPS: RoadmapGroup[] = [
-  { title: "Software, web & design", slugs: ["software-engineer", "frontend", "backend", "full-stack", "android", "software-architect", "game-developer", "server-side-game-developer", "ux-design"] },
-  { title: "AI & data", slugs: ["ai-engineer", "ai-data-scientist", "ai-product-builder", "machine-learning", "inference-engineering", "forward-deployed-engineer", "data-analyst", "data-engineer", "bi-analyst"] },
-  { title: "DevOps, security & leadership", slugs: ["devops-beginner", "devops", "devsecops", "cyber-security", "network-engineer", "blockchain", "product-manager", "engineering-manager", "devrel"] },
+  { title: "AI & data", slugs: ["ai-engineer", "machine-learning", "ai-data-scientist", "ai-product-builder", "data-engineer", "inference-engineering", "forward-deployed-engineer", "data-analyst", "bi-analyst"] },
+  { title: "Software, web & design", slugs: ["software-engineer", "full-stack", "backend", "frontend", "android", "software-architect", "ux-design", "game-developer", "server-side-game-developer"] },
+  { title: "DevOps, security & leadership", slugs: ["cyber-security", "devops", "devsecops", "product-manager", "devops-beginner", "engineering-manager", "network-engineer", "devrel", "blockchain"] },
 ];
 
 export const SKILL_GROUPS: RoadmapGroup[] = [
-  { title: "Programming languages", slugs: ["python", "javascript", "typescript", "java", "c", "cpp", "golang", "rust", "kotlin"] },
-  { title: "Web, mobile & data", slugs: ["nextjs", "nodejs", "angular", "django", "flutter", "php", "mongodb", "power-bi", "seo"] },
-  { title: "Cloud, systems & CS fundamentals", slugs: ["aws", "cloud-computing", "docker", "kubernetes", "redis", "ai-agents", "system-design", "datastructures-and-algorithms", "leetcode"] },
+  { title: "AI, cloud & CS fundamentals", slugs: ["ai-agents", "system-design", "aws", "cloud-computing", "docker", "kubernetes", "datastructures-and-algorithms", "leetcode", "redis"] },
+  { title: "Programming languages", slugs: ["python", "typescript", "javascript", "golang", "rust", "java", "kotlin", "cpp", "c"] },
+  { title: "Web, mobile & data", slugs: ["nextjs", "nodejs", "flutter", "power-bi", "django", "mongodb", "seo", "angular", "php"] },
 ];
 
 /** The group a roadmap is in, and up to `n` others from it: the ones listed right after it first, wrapping round. */
