@@ -47,6 +47,10 @@ export async function takeQuota(bucket: string, limit: number): Promise<Quota> {
       return used === null ? { ok: false, remaining: 0, limit } : { ok: true, remaining: Math.max(0, limit - used), limit };
     }
     console.error("assistant_take:", error.message);
+    // The real counter is set up but failing (e.g. the table is missing). The fallback below only counts per server
+    // instance, which a script hitting many instances gets round, so guests are refused rather than let through;
+    // signed-in learners (a Google account each) keep the loose fallback so the app still works for them.
+    if (bucket.startsWith("ip:")) return { ok: false, remaining: 0, limit };
   }
   const key = `${today()}|${bucket}`;
   const used = memory.get(key) ?? 0;
