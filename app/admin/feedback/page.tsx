@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AdminGate } from "@/components/admin/AdminGate";
+import { PageHead } from "@/components/admin/ui";
 import { FeedbackList } from "@/components/admin/FeedbackList";
 import { listFeedback } from "@/lib/adminFeedback";
 import { checkAdmin } from "@/lib/supabase/admin";
@@ -21,10 +22,7 @@ async function Feedback() {
   const res = await listFeedback();
   return (
     <div className="grid gap-6">
-      <header className="grid gap-1.5">
-        <h1 className="m-0 font-display text-[clamp(1.6rem,3vw,2.1rem)] leading-tight font-bold tracking-[-.03em]">Feedback</h1>
-        <p className="m-0 text-muted">Sent by signed-in learners from the Feedback button on every page.</p>
-      </header>
+      <PageHead title="Feedback">Sent by signed-in learners from the Feedback button on every page.</PageHead>
       {res.ok ? (
         <FeedbackList initial={res.items} now={res.now} named={res.named} />
       ) : (

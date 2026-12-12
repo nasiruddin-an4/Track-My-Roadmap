@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AdminGate } from "@/components/admin/AdminGate";
+import { IconCheck, IconMap, IconPulse, IconUsers, PageHead, Stat, pct } from "@/components/admin/ui";
 import { UsersTable } from "@/components/admin/UsersTable";
 import { adminInsights } from "@/lib/adminInsights";
 import { checkAdmin } from "@/lib/supabase/admin";
@@ -32,12 +33,16 @@ async function Users() {
     );
   }
   const { users, generatedAt, totals } = res.data;
+  const notStarted = users.filter((u) => !u.lastActive).length;
   return (
     <div className="grid gap-6">
-      <header className="grid gap-1.5">
-        <h1 className="m-0 font-display text-[clamp(1.6rem,3vw,2.1rem)] leading-tight font-bold tracking-[-.03em]">Users</h1>
-        <p className="m-0 text-muted">{totals.users} accounts · {totals.active7} active this week. Visible to admins only.</p>
-      </header>
+      <PageHead title="Users">Everyone with an account, newest activity first. Visible to admins only.</PageHead>
+      <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+        <Stat lead label="Accounts" value={totals.users} icon={<IconUsers />} note={`+${totals.new7} this week · +${totals.new1} today`} />
+        <Stat label="Active this week" value={totals.active7} icon={<IconPulse />} note={`${pct(totals.active7, totals.users)}% of accounts`} />
+        <Stat label="Not started yet" value={notStarted} icon={<IconMap />} tone="highlight" note="signed up, never ticked a topic or habit" />
+        <Stat label="Use the habit tracker" value={totals.habitUsers} icon={<IconCheck />} note={`${pct(totals.habitUsers, totals.users)}% of accounts`} />
+      </dl>
       <UsersTable users={users} now={generatedAt} />
     </div>
   );

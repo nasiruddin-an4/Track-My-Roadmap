@@ -40,7 +40,8 @@ export function SignupsChart({ data }: { data: { day: string; count: number }[] 
                   <path d={`M${x},${y(0)} V${by + r} Q${x},${by} ${x + r},${by} H${x + bar - r} Q${x + bar},${by} ${x + bar},${by + r} V${y(0)} Z`}
                     fill="var(--route)" opacity={hover === null || hover === i ? 1 : 0.45} pointerEvents="none" />
                 )}
-                {(i % 7 === 0 || i === data.length - 1) && (
+                {/* a weekly date, plus the last day; a weekly one too close to the last is skipped so they don't overlap */}
+                {((i % 7 === 0 && data.length - 1 - i >= 4) || i === data.length - 1) && (
                   <text x={x + bar / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--muted)">{label(d.day)}</text>
                 )}
               </g>

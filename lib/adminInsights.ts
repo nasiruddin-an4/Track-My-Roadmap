@@ -13,7 +13,11 @@ export const INSIGHTS_TZ = "Asia/Dhaka";
 const DAY = 864e5;
 const dayKey = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: INSIGHTS_TZ }).format(ms); // YYYY-MM-DD
 
-export type UserRoadmap = { slug: string; title: string; done: number; total: number; pct: number; complete: boolean; current: string | null; updatedAt: number };
+export type UserRoadmap = {
+  slug: string; title: string; done: number; total: number; pct: number; complete: boolean; current: string | null; updatedAt: number;
+  /** when it was first completed (ms), for the certificate date; null if not complete or not recorded */
+  completedAt: number | null;
+};
 export type InsightUser = {
   id: string; name: string; email: string; avatar: string | null;
   joined: number; lastActive: number | null; lastSignIn: number | null;
@@ -61,7 +65,18 @@ async function allRows<T>(sb: SupabaseClient, table: string, cols: string, order
   return out;
 }
 
-type ProgressRaw = { user_id: string; roadmap: string; done: string[] | null; updated_at: number | string | null };
+type ProgressRaw = { user_id: string; roadmap: string; done: string[] | null; updated_at: number | string | null; completed_at?: number | string | null };
+/** Progress rows, with the completion date when the database has that column (added after launch). */
+async function progressRows(sb: SupabaseClient): Promise<ProgressRaw[]> {
+  try {
+    return await allRows<ProgressRaw>(sb, "roadmap_progress", "user_id, roadmap, done, updated_at, completed_at", "user_id");
+  } catch (e) {
+    const err = e as { code?: string; message?: string };
+    if (err.code !== "42703" && err.code !== "PGRST204" && !/completed_at/.test(err.message ?? "")) throw e;
+    return allRows<ProgressRaw>(sb, "roadmap_progress", "user_id, roadmap, done, updated_at", "user_id");
+  }
+}
+
 type HabitRaw = { user_id: string; updated_at: number | string | null };
 type ResourceRaw = { roadmap: string; topic_key: string };
 
@@ -75,7 +90,7 @@ export async function adminInsights(): Promise<InsightsResult> {
   try {
     const [users, progress, habits, resources] = await Promise.all([
       allUsers(sb),
-      allRows<ProgressRaw>(sb, "roadmap_progress", "user_id, roadmap, done, updated_at", "user_id"),
+      progressRows(sb),
       allRows<HabitRaw>(sb, "habit_trackers", "user_id, updated_at", "user_id"),
       allRows<ResourceRaw>(sb, "topic_resources", "roadmap, topic_key", "id"),
     ]);
@@ -108,7 +123,10 @@ export function summarise(users: User[], progress: ProgressRaw[], habits: HabitR
     bump(row.user_id, updatedAt);
     const complete = s.complete;
     const list = byUser.get(row.user_id) ?? [];
-    list.push({ slug: c.slug, title: c.title, done: s.done, total: s.total, pct: s.pct, complete, current: s.current ? `Phase ${s.current.num}: ${s.current.title}` : null, updatedAt });
+    list.push({
+      slug: c.slug, title: c.title, done: s.done, total: s.total, pct: s.pct, complete, current: s.current ? `Phase ${s.current.num}: ${s.current.title}` : null, updatedAt,
+      completedAt: complete ? Number(row.completed_at) || null : null,
+    });
     byUser.set(row.user_id, list);
 
     const a = rmAgg.get(c.slug) ?? { started: 0, completed: 0, pctSum: 0, stuck: new Map() };

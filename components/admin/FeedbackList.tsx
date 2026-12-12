@@ -118,10 +118,12 @@ export function FeedbackList({ initial, now, named }: { initial: FeedbackItem[];
 
 function Tile({ label, value, note }: { label: string; value: number | string; note?: string }) {
   return (
-    <div className="grid content-start gap-1 rounded-2xl border border-line bg-surface p-4">
-      <dt className="order-2 text-[.82rem] text-muted">{label}</dt>
-      <dd className="order-1 m-0 font-display text-[1.6rem] leading-none font-bold tabular-nums">{value}</dd>
-      {note && <span className="order-3 font-mono text-[.74rem] text-muted">{note}</span>}
+    <div className="grid content-start gap-2 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <dt className="text-[.85rem] font-medium text-muted">{label}</dt>
+      <dd className="m-0 grid gap-1">
+        <span className="font-display text-[2.1rem] leading-none font-bold tracking-[-.02em] tabular-nums">{value}</span>
+        {note && <span className="text-[.82rem] text-muted">{note}</span>}
+      </dd>
     </div>
   );
 }

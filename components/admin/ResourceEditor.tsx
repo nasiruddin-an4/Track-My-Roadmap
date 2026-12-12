@@ -6,7 +6,8 @@
  */
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { Close, Search } from "@/components/icons";
+import { Meter, pct } from "@/components/admin/ui";
+import { Check, Close, Search } from "@/components/icons";
 import { ResourceLink, YouTubeMark } from "@/components/roadmap/ResourceLink";
 import { useToast } from "@/components/toast";
 import { RESOURCE_COLUMNS, groupByTopic, type TopicResource } from "@/lib/resources";
@@ -25,7 +26,18 @@ type Ops = {
 };
 
 const TAG_TEXT: Partial<Record<Tag, string>> = { opt: "Optional", adv: "Advanced", cont: "Ongoing" };
-const pad = (n: number) => (n < 10 ? "0" + n : String(n));
+const phaseName = (ph: Phase) => (ph.ongoing ? "Ongoing" : `Phase ${ph.num}`);
+
+/** One figure in the editor's header: big number, label under it. */
+function Figure({ label, value, className = "", children }: { label: string; value: React.ReactNode; className?: string; children?: React.ReactNode }) {
+  return (
+    <div className="grid content-start gap-1">
+      <dt className="order-2 text-[.82rem] leading-snug text-muted">{label}</dt>
+      <dd className={"order-1 m-0 font-display text-[clamp(1.6rem,3vw,2.2rem)] leading-none font-bold tracking-[-.02em] tabular-nums " + className}>{value}</dd>
+      {children && <dd className="order-3 m-0">{children}</dd>}
+    </div>
+  );
+}
 
 function dbError(e: { code?: string; message: string }) {
   if (e.code === "42501") return "Not allowed: this account isn’t in the admins table.";
@@ -131,18 +143,23 @@ export function ResourceEditor({ def, initial }: { def: RoadmapDef; initial: Top
     return { d: ks.filter((k) => map[k]?.length).length, t: ks.length };
   };
 
+  const missing = keys.length - covered;
+  const coverPct = pct(covered, keys.length);
+
   return (
     <div className="grid gap-6">
-      <header className="grid gap-1.5">
-        <h1 className="m-0 font-display text-[clamp(1.6rem,3vw,2.1rem)] leading-tight font-bold tracking-[-.03em]">{def.title}</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="block h-1.5 w-40 overflow-hidden rounded-full bg-sunk">
-            <i className={"block h-full rounded-full " + (covered === keys.length ? "bg-done" : "bg-warm")} style={{ width: (keys.length ? (covered / keys.length) * 100 : 0) + "%" }} />
-          </span>
-          <span className="font-mono text-[.82rem] text-muted">
-            {covered} of {keys.length} covered · {rows.length} {rows.length === 1 ? "link" : "links"}
-          </span>
+      <header className="grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
+        <div className="grid min-w-0 gap-2">
+          <h1 className="m-0 font-display text-[clamp(1.75rem,3.2vw,2.4rem)] leading-[1.05] font-bold tracking-[-.03em]">{def.title}</h1>
+          <p className="m-0 max-w-[60ch] text-[.95rem] text-muted">Pick a phase, open a topic and paste a YouTube link. Learners see it right under the topic in their tracker.</p>
         </div>
+        <dl className="m-0 grid grid-cols-3 gap-3 sm:gap-8">
+          <Figure label="Topics covered" value={`${coverPct}%`} className={coverPct === 100 ? "text-done" : ""}>
+            <Meter pct={coverPct} className="mt-1 w-full min-w-20" />
+          </Figure>
+          <Figure label="Need a video" value={missing} className={missing ? "text-warm" : "text-done"} />
+          <Figure label={rows.length === 1 ? "Link" : "Links"} value={rows.length} />
+        </dl>
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -166,17 +183,24 @@ export function ResourceEditor({ def, initial }: { def: RoadmapDef; initial: Top
       </div>
 
       {!q && (
-        <nav aria-label="Phases" className="-mx-4 overflow-x-auto px-4">
-          <ul className="m-0 flex w-max list-none gap-2 p-0">
+        <nav aria-label="Phases">
+          {/* wraps onto more rows instead of scrolling sideways, so every phase and its coverage is in view */}
+          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,168px),1fr))] gap-2 p-0">
             {rm.phases.map((ph) => {
-              const c = phaseCover(ph), on = ph.id === phaseId;
+              const c = phaseCover(ph), on = ph.id === phaseId, full = c.t > 0 && c.d === c.t;
               return (
-                <li key={ph.id}>
+                <li key={ph.id} className="grid">
                   <button type="button" aria-current={on ? "true" : undefined} onClick={() => { setPhaseId(ph.id); setOpen(null); }}
-                    className={"grid gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors " + (on ? "border-route bg-route-soft" : "border-line bg-surface hover:border-muted")}>
-                    <span className="eyebrow">{ph.ongoing ? "Ongoing" : "Phase " + pad(ph.num!)}</span>
-                    <span className="text-[.9rem] font-semibold whitespace-nowrap">{ph.short}</span>
-                    <span className={"font-mono text-[.75rem] " + (c.d === c.t && c.t ? "text-done" : "text-muted")}>{c.d}/{c.t}</span>
+                    aria-label={`${phaseName(ph)}: ${ph.short}, ${c.d} of ${c.t} topics have a video`}
+                    className={"grid content-between gap-2.5 rounded-xl border p-3 text-left transition-colors " + (on ? "border-route bg-route-soft" : "border-line bg-surface hover:border-muted")}>
+                    <span className="flex items-center justify-between gap-2 text-[.78rem] font-medium text-muted">
+                      {phaseName(ph)}
+                      {full
+                        ? <span className="inline-flex items-center gap-1 text-done"><Check size={11} />Done</span>
+                        : <span className="tabular-nums">{c.d}/{c.t}</span>}
+                    </span>
+                    <span className="text-[.95rem] leading-snug font-semibold">{ph.short}</span>
+                    <Meter pct={pct(c.d, c.t)} />
                   </button>
                 </li>
               );
@@ -187,8 +211,8 @@ export function ResourceEditor({ def, initial }: { def: RoadmapDef; initial: Top
 
       {groups.length ? groups.map((g) => (
         <section key={g.ph.id} className="grid gap-3">
-          <h2 className="m-0 flex items-baseline gap-3 font-display text-[1.25rem] font-bold">
-            <span className="eyebrow">{g.ph.ongoing ? "Ongoing" : "Phase " + pad(g.ph.num!)}</span>{g.ph.title}
+          <h2 className="m-0 mt-2 font-display text-[1.35rem] leading-tight font-bold">
+            <span className="font-semibold text-muted">{phaseName(g.ph)} · </span>{g.ph.title}
           </h2>
           <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
             {g.cards.map(({ c, slots }) => (
@@ -197,8 +221,9 @@ export function ResourceEditor({ def, initial }: { def: RoadmapDef; initial: Top
           </div>
         </section>
       )) : (
-        <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
-          {q ? `Nothing matches “${query.trim()}”.` : filter === "missing" ? "Everything in this phase has a video. Nice." : "Nothing in this phase has a video yet."}
+        <p className="m-0 grid place-items-center gap-2 rounded-2xl border border-dashed border-line px-6 py-12 text-center text-muted">
+          {!q && filter === "missing" && <span className="grid size-10 place-items-center rounded-full bg-done-soft text-done"><Check size={16} /></span>}
+          {q ? `Nothing matches “${query.trim()}”.` : filter === "missing" ? "Every topic in this phase has a video." : "Nothing in this phase has a video yet."}
         </p>
       )}
 
@@ -241,11 +266,11 @@ function CardBox({ card, slots, map, open, setOpen, ops }: {
   }
   return (
     <article className="rounded-2xl border border-line bg-surface p-3 sm:p-4">
-      <h3 className="m-0 mb-1 px-2.5 text-[1rem] font-bold">
+      <h3 className="m-0 mb-0.5 px-2.5 pt-1 text-[1.02rem] font-bold">
         {card.title}
         {card.mode === "pick" && <span className="tag pick ml-2 align-middle">Pick one</span>}
       </h3>
-      <p className="m-0 mb-2 px-2.5 text-[.8rem] text-muted">{card.mode === "pick" ? "One video per choice" : "Standalone topics: one video each"}</p>
+      <p className="m-0 mb-2 px-2.5 text-[.82rem] text-muted">{card.mode === "pick" ? "One video per choice" : "Standalone topics: one video each"}</p>
       <ul className="m-0 grid list-none gap-1 p-0">
         {slots.map((v) => {
           const list = map[v.key] ?? [], isOpen = open === v.key;
@@ -266,12 +291,20 @@ const panelId = (key: string) => "res-" + key.replace(/[^a-z0-9-]/gi, "_");
 function SlotButton({ slot, count, open, onToggle, heading }: { slot: VideoSlot; count: number; open: boolean; onToggle: () => void; heading?: boolean }) {
   return (
     <button type="button" aria-expanded={open} aria-controls={panelId(slot.key)} onClick={onToggle}
-      className={"flex w-full items-center gap-2 text-left hover:bg-sunk/50 " + (heading ? "min-h-14 rounded-t-2xl px-4 pt-3 pb-2 sm:px-5" : "min-h-11 rounded-xl px-2.5")}>
-      <span className={"min-w-0 flex-1 " + (heading ? "text-[1rem] font-bold" : "text-[.94rem]")}>{slot.name}</span>
+      className={"group flex w-full items-center gap-3 text-left transition-colors hover:bg-sunk/50 " + (heading ? "min-h-14 rounded-t-2xl px-4 pt-3 pb-2 sm:px-5" : "min-h-12 rounded-xl px-2.5")}>
+      {/* has a video: filled green tick; still needs one: dashed ring */}
+      {count
+        ? <span aria-hidden="true" className="grid size-5 flex-none place-items-center rounded-full bg-done text-bg"><Check size={11} /></span>
+        : <span aria-hidden="true" className="size-5 flex-none rounded-full border-[1.5px] border-dashed border-muted/70" />}
+      <span className={"min-w-0 flex-1 " + (heading ? "text-[1.02rem] font-bold" : "text-[.95rem]")}>{slot.name}</span>
       {TAG_TEXT[slot.tag] && <span className={"tag " + slot.tag}>{TAG_TEXT[slot.tag]}</span>}
       {count
-        ? <span className="inline-flex items-center gap-1.5 rounded-full bg-done-soft px-2 py-0.5 font-mono text-[.75rem] text-done"><YouTubeMark size={13} />{count}</span>
-        : <span className="rounded-full border border-dashed border-line px-2.5 py-0.5 text-[.75rem] text-muted">+ Add video</span>}
+        ? <span className="inline-flex items-center gap-1.5 rounded-full bg-done-soft px-2.5 py-1 text-[.78rem] font-semibold text-done tabular-nums">
+            <YouTubeMark size={13} />{count}<span className="vh"> {count === 1 ? "link" : "links"}</span>
+          </span>
+        : <span className="rounded-full border border-dashed border-warm/60 px-2.5 py-1 text-[.78rem] font-semibold text-warm">+ Add video</span>}
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+        className={"flex-none text-muted transition-transform group-hover:text-ink " + (open ? "rotate-180" : "")}><path d="m6 9 6 6 6-6" /></svg>
     </button>
   );
 }

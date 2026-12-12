@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Avatar } from "@/components/account/AccountShell";
+import { Meter, colLabel, initialsOf } from "@/components/admin/ui";
 import { Close, Search } from "@/components/icons";
 import type { InsightUser } from "@/lib/adminInsights";
 
@@ -52,18 +54,24 @@ export function UsersTable({ users, now }: { users: InsightUser[]; now: number }
             className="h-10 min-w-0 flex-1 bg-transparent text-[.95rem] text-ink outline-none [&::-webkit-search-cancel-button]:hidden" />
           {q && <button type="button" aria-label="Clear search" className="grid place-items-center rounded-md p-1" onClick={() => setQ("")}><Close /></button>}
         </label>
-        <Choice label="Show" value={show} onChange={(v) => { setShow(v); setLimit(50); }} options={[["all", "Everyone"], ["active", "Active this week"], ["never", "Never ticked"]]} />
+        <div role="radiogroup" aria-label="Show" className="flex rounded-[11px] border border-line bg-surface p-1">
+          {([["all", "Everyone"], ["active", "Active this week"], ["never", "Not started"]] as [Show, string][]).map(([v, l]) => (
+            <label key={v} className="cursor-pointer rounded-lg px-3 py-1.5 text-[.88rem] font-semibold whitespace-nowrap text-muted has-checked:bg-sunk has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-route">
+              <input type="radio" name="users-show" value={v} checked={show === v} onChange={() => { setShow(v); setLimit(50); }} className="vh" />{l}
+            </label>
+          ))}
+        </div>
         <Choice label="Sort" value={sort} onChange={setSort} options={[["active", "Last active"], ["newest", "Newest"], ["progress", "Most progress"]]} />
-        <span className="ml-auto font-mono text-[.8rem] text-muted">{list.length} of {users.length}</span>
+        <span className="ml-auto text-[.84rem] text-muted tabular-nums">{list.length} of {users.length}</span>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-[.88rem]">
+          <table className="w-full min-w-[820px] border-collapse text-[.9rem]">
             <thead>
-              <tr className="text-left">
-                {["User", "Joined", "Last active", "Roadmaps", "Topics", "Certificates", ""].map((h, i) => (
-                  <th key={i} scope="col" className="eyebrow border-b border-line px-4 py-2.5 font-medium">{h}</th>
+              <tr className="bg-sunk/40 text-left">
+                {["User", "Status", "Current roadmap", "Topics", "Certificates", "Joined", ""].map((h, i) => (
+                  <th key={i} scope="col" className={colLabel + " border-b border-line px-4 py-2.5"}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -86,34 +94,54 @@ export function UsersTable({ users, now }: { users: InsightUser[]; now: number }
   );
 }
 
+function status(u: InsightUser, now: number) {
+  if (!u.lastActive) return { text: "Not started", cls: "bg-sunk text-muted" };
+  return now - u.lastActive <= 7 * DAY ? { text: "Active", cls: "bg-done-soft text-done" } : { text: "Inactive", cls: "bg-sunk text-ink/80" };
+}
+
 function UserRow({ u, now, open, onToggle }: { u: InsightUser; now: number; open: boolean; onToggle: () => void }) {
   const detail = "u-" + u.id;
+  const st = status(u, now);
+  const main = u.roadmaps[0]; // most recently worked on
   return (
     <>
       <tr className={"border-b border-line " + (open ? "bg-sunk/40" : "hover:bg-sunk/30")}>
-        <th scope="row" className="px-4 py-2.5 text-left font-normal">
+        <th scope="row" className="px-4 py-3 text-left font-normal">
           <span className="flex items-center gap-3">
-            <span className="grid size-9 flex-none place-items-center overflow-hidden rounded-full bg-route-soft font-display text-[.8rem] font-bold text-route">
-              {u.avatar
-                // eslint-disable-next-line @next/next/no-img-element -- Google profile photo
-                ? <img src={u.avatar} alt="" referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" />
-                : u.name.slice(0, 1).toUpperCase()}
-            </span>
+            <Avatar profile={{ avatar: u.avatar ?? undefined, initials: initialsOf(u.name) }} size={38} />
             <span className="grid min-w-0 leading-tight">
               <b className="truncate font-semibold">{u.name}</b>
               <span className="truncate text-[.8rem] text-muted">{u.email}</span>
             </span>
           </span>
         </th>
-        <td className="px-4 py-2.5 whitespace-nowrap text-muted" title={new Date(u.joined).toISOString().slice(0, 10)}>{ago(u.joined, now)}</td>
-        <td className="px-4 py-2.5 whitespace-nowrap">{u.lastActive ? ago(u.lastActive, now) : <span className="text-muted">never</span>}</td>
-        <td className="px-4 py-2.5 font-mono">{u.roadmaps.length}</td>
-        <td className="px-4 py-2.5 font-mono">{u.topicsDone}</td>
-        <td className="px-4 py-2.5 font-mono">{u.certificates}</td>
-        <td className="px-4 py-2.5 text-right">
+        <td className="px-4 py-3">
+          <span className="grid justify-items-start gap-1">
+            <span className={"rounded-md px-2.5 py-0.5 text-[.76rem] font-semibold whitespace-nowrap " + st.cls}>{st.text}</span>
+            {u.lastActive && <span className="text-[.76rem] whitespace-nowrap text-muted">{ago(u.lastActive, now)}</span>}
+          </span>
+        </td>
+        <td className="px-4 py-3">
+          {main ? (
+            <span className="grid min-w-[160px] gap-1.5">
+              <span className="flex items-baseline justify-between gap-2 text-[.84rem]">
+                <span className="truncate font-semibold">{main.title}</span>
+                <span className="text-muted tabular-nums">{main.pct}%</span>
+              </span>
+              <Meter pct={main.pct} tone="route" />
+              {u.roadmaps.length > 1 && <span className="text-[.76rem] text-muted">+{u.roadmaps.length - 1} more</span>}
+            </span>
+          ) : <span className="text-[.84rem] text-muted">None yet</span>}
+        </td>
+        <td className="px-4 py-3 font-semibold tabular-nums">{u.topicsDone}</td>
+        <td className="px-4 py-3 tabular-nums">
+          {u.certificates ? <span className="inline-flex items-center gap-1.5 rounded-md bg-highlight/15 px-2 py-0.5 text-[.8rem] font-semibold text-highlight">★ {u.certificates}</span> : <span className="text-muted">0</span>}
+        </td>
+        <td className="px-4 py-3 whitespace-nowrap text-muted" title={new Date(u.joined).toISOString().slice(0, 10)}>{ago(u.joined, now)}</td>
+        <td className="px-4 py-3 text-right">
           {u.roadmaps.length > 0 && (
             <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={detail}
-              className="rounded-lg px-2.5 py-1 text-[.8rem] font-semibold text-route hover:bg-route-soft">
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-3 text-[.8rem] font-semibold hover:border-muted">
               {open ? "Hide" : "Details"}
             </button>
           )}
@@ -127,10 +155,10 @@ function UserRow({ u, now, open, onToggle }: { u: InsightUser; now: number; open
                 <li key={r.slug} className="grid gap-1.5 rounded-xl border border-line bg-surface p-3">
                   <span className="flex items-baseline justify-between gap-2">
                     <b className="truncate text-[.9rem]">{r.title}</b>
-                    <span className="font-mono text-[.78rem] text-muted">{r.done}/{r.total} · {r.pct}%</span>
+                    <span className="text-[.8rem] text-muted tabular-nums">{r.done}/{r.total} · {r.pct}%</span>
                   </span>
                   <span className="block h-1.5 overflow-hidden rounded-full bg-sunk">
-                    <i className={"block h-full rounded-full " + (r.complete ? "bg-done" : "bg-route")} style={{ width: r.pct + "%" }} />
+                    <i className={"block h-full rounded-full " + (r.complete ? "bg-done" : "bg-warm")} style={{ width: r.pct + "%" }} />
                   </span>
                   <span className="text-[.78rem] text-muted">{r.complete ? "Completed · certificate earned" : r.current ? `Now on ${r.current}` : ""} · last {ago(r.updatedAt, now)}</span>
                 </li>
