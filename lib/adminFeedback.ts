@@ -10,6 +10,8 @@ export type FeedbackStatus = "new" | "read" | "done";
 export type FeedbackItem = {
   id: string; kind: FeedbackKind; rating: number | null; message: string; page: string | null;
   status: FeedbackStatus; createdAt: number;
+  /** a guest's way to reply (they aren't signed in), if they left one */
+  contact: string | null;
   user: { id: string; name: string; email: string; avatar: string | null } | null;
 };
 
@@ -21,9 +23,10 @@ export async function listFeedback(): Promise<FeedbackResult> {
   if (!check.ok) return { ok: false, reason: "not-admin" };
   // read with the admin's own session: row level security only lets admins read feedback
   const sb = await createServerSupabase();
-  const { data, error } = await sb.from("feedback")
-    .select("id, user_id, kind, rating, message, page, status, created_at")
-    .order("created_at", { ascending: false }).limit(1000);
+  const read = (cols: string) => sb.from("feedback").select(cols).order("created_at", { ascending: false }).limit(1000);
+  let { data, error } = await read("id, user_id, kind, rating, message, page, status, created_at, contact");
+  // the guest columns come with the latest supabase/schema.sql; read without them until it has been run
+  if (error && (error.code === "42703" || /contact/.test(error.message))) ({ data, error } = await read("id, user_id, kind, rating, message, page, status, created_at"));
   if (error) {
     if (error.code === "PGRST205" || error.code === "42P01") return { ok: false, reason: "not-set-up" };
     return { ok: false, reason: "error", message: error.message };
@@ -43,10 +46,12 @@ export async function listFeedback(): Promise<FeedbackResult> {
     }
   }
 
-  const items: FeedbackItem[] = (data ?? []).map((r) => ({
+  type Row = { id: string; user_id: string | null; kind: FeedbackKind; rating: number | null; message: string; page: string | null; status: FeedbackStatus; created_at: string; contact?: string | null };
+  const items: FeedbackItem[] = ((data ?? []) as unknown as Row[]).map((r) => ({
     id: r.id, kind: r.kind, rating: r.rating, message: r.message, page: r.page, status: r.status,
     createdAt: Date.parse(r.created_at) || 0,
-    user: people.get(r.user_id) ?? (r.user_id ? { id: r.user_id, name: "Unknown user", email: "", avatar: null } : null),
+    contact: r.contact ?? null,
+    user: (r.user_id && people.get(r.user_id)) || (r.user_id ? { id: r.user_id, name: "Unknown user", email: "", avatar: null } : null),
   }));
   return { ok: true, items, named: people.size > 0, now: Date.now() };
 }

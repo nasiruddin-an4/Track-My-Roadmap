@@ -173,6 +173,12 @@ function Account({ path }: { path: string }) {
             )}
           </ul>
           <div className="border-t border-line p-2">
+            {/* opens the feedback form (any "#feedback" link does) */}
+            <a href="#feedback" role="menuitem" onClick={() => setOpen(false)}
+              className="flex h-10 items-center gap-3 rounded-xl px-3 text-[.94rem] font-semibold text-muted transition-colors hover:bg-sunk/60 hover:text-ink">
+              <NavIcon><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" /></NavIcon>
+              Send feedback
+            </a>
             <button type="button" role="menuitem" disabled={busy} onClick={() => { setBusy(true); signOut(); }}
               className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[.94rem] font-semibold text-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-60">
               <NavIcon><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></NavIcon>

@@ -96,6 +96,16 @@ export function FeedbackList({ initial, now, named }: { initial: FeedbackItem[];
                     {f.user.email && <a href={`mailto:${f.user.email}`} className="truncate text-route hover:underline">{f.user.email}</a>}
                   </span>
                 )}
+                {!f.user && (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="rounded-full bg-sunk px-2.5 py-1 font-semibold text-muted">Guest</span>
+                    {f.contact
+                      ? /^\S+@\S+\.\S+$/.test(f.contact)
+                        ? <a href={`mailto:${f.contact}`} className="truncate text-route hover:underline">{f.contact}</a>
+                        : <span className="truncate">{f.contact}</span>
+                      : <span className="text-muted">No email left</span>}
+                  </span>
+                )}
                 {f.page && <a href={f.page} target="_blank" rel="noopener" className="font-mono text-[.78rem] text-muted hover:text-ink">{f.page} ↗</a>}
                 <span className="ml-auto flex gap-1">
                   {f.status !== "read" && <Action onClick={() => setItemStatus(f.id, "read")}>Mark read</Action>}

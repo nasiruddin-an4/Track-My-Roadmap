@@ -148,8 +148,9 @@ create trigger limit_roadmap_rows
 alter table public.roadmap_progress add column if not exists completed_at bigint;
 
 -- ---------------------------------------------------------------------------
--- Feedback from signed-in learners. Safe to re-run.
+-- Feedback from learners and from guests (not signed in). Safe to re-run.
 -- Learners can only add feedback; only admins can read, update (status) or delete it.
+-- Guests send theirs through /api/feedback, which writes it with the secret key (see "Guest feedback" below).
 -- ---------------------------------------------------------------------------
 create table if not exists public.feedback (
   id         uuid        primary key default gen_random_uuid(),
@@ -202,9 +203,21 @@ security definer
 set search_path = ''
 as $$
 begin
-  if (select count(*) from public.feedback f
-      where f.user_id = new.user_id and f.created_at > now() - interval '1 day') >= 10 then
-    raise exception 'Too much feedback today' using errcode = 'check_violation';
+  if new.user_id is not null then
+    if (select count(*) from public.feedback f
+        where f.user_id = new.user_id and f.created_at > now() - interval '1 day') >= 10 then
+      raise exception 'Too much feedback today' using errcode = 'check_violation';
+    end if;
+  else
+    -- guests: 5 a day per (hashed) IP address, and 300 a day from all guests together, so a flood can't bury real feedback
+    if (select count(*) from public.feedback f
+        where f.guest_key = new.guest_key and f.created_at > now() - interval '1 day') >= 5 then
+      raise exception 'Too much feedback today' using errcode = 'check_violation';
+    end if;
+    if (select count(*) from public.feedback f
+        where f.user_id is null and f.created_at > now() - interval '1 day') >= 300 then
+      raise exception 'Too much guest feedback today' using errcode = 'check_violation';
+    end if;
   end if;
   return new;
 end;
@@ -215,6 +228,21 @@ drop trigger if exists limit_feedback on public.feedback;
 create trigger limit_feedback
   before insert on public.feedback
   for each row execute function private.limit_feedback();
+
+-- Guest feedback: a row has a learner (user_id) or a guest (guest_key: a one-way hash of the guest's IP address,
+-- never the address itself), plus an optional way to reply (contact). Only the server writes guest rows, with the
+-- secret key; the learners' policy below keeps guest_key for guests.
+alter table public.feedback alter column user_id drop not null;
+alter table public.feedback add column if not exists guest_key text check (char_length(guest_key) <= 64);
+alter table public.feedback add column if not exists contact text check (char_length(contact) <= 200);
+alter table public.feedback drop constraint if exists feedback_sender;
+alter table public.feedback add constraint feedback_sender check (user_id is not null or guest_key is not null);
+create index if not exists feedback_guest_idx on public.feedback (guest_key, created_at) where guest_key is not null;
+
+drop policy if exists "Send own feedback" on public.feedback;
+create policy "Send own feedback" on public.feedback
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id and status = 'new' and guest_key is null);
 
 -- ---------------------------------------------------------------------------
 -- AI guide: messages used per day, for the daily limit. Safe to re-run.
